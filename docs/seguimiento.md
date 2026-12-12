@@ -2,7 +2,13 @@
 
 [Guía de trabajo](../AGENTS.md) · [Relevamiento](relevamiento.md) · [Inventario](inventario.md)
 
-## Próximos pasos propuestos
+## Cómo retomar
+
+Registrar cada pedido en la lista de trabajo con fecha, área y resultado esperado. Si amplía uno existente, actualizarlo y dejar constancia de la aclaración en la bitácora. Conservar los términos de Matías. Ante dos interpretaciones que cambien el resultado, marcar la duda y consultarla.
+
+Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la acción siguiente. Marcar como terminado solo lo verificado. El orden de la lista no fija prioridades.
+
+## Lista de trabajo
 
 - [x] Ejecutar la suite con SQLite temporal y relevar el generador de grillas y su historial.
 - [x] Contrastar permisos y PDF de curso en dos instituciones. Reproducir la activación de un cambio.
@@ -43,3 +49,7 @@ Se documentaron rutas, permisos, esquema, flujos y resultados en [docs](relevami
 ### 11/12/2026 · Reglas aclaradas por Matías
 
 Se registraron los tres entregables, los presets para roles nuevos y el origen real de los datos. Se corrigió la interpretación anterior de la activación. La grilla muestra la versión vigente y SCD2 conserva las anteriores. Se documentaron los casos de permuta y se compactaron las cuatro guías. Verificación documental de enlaces y reglas. Sigue pendiente implementar los cambios y aislar la caché del panel.
+
+### 11/12/2026 · Continuidad entre pedidos
+
+Verificado el commit `058346e` con las cuatro guías y los tres documentos. El árbol estaba limpio. Matías pidió conservar los pedidos aunque cambie el tema. Se actualizó el método de seguimiento y se revisó el diff. La corrección de caché sigue propuesta, sin cambios de código. Para retomarla, reproducir A → B → A con datos sintéticos en las dos tarjetas del panel.

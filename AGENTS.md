@@ -4,7 +4,8 @@ Laravel 12 · Livewire 4 · Linux/Apache2 · MariaDB (`mysql`).
 
 ## Trabajo compartido
 
-- Al empezar, revisar `git status --short` y el pendiente relevante en [seguimiento](docs/seguimiento.md). Preservar cambios locales y funcionalidad existente.
+- Al empezar, revisar `git status --short` y `git log -1 --oneline`. Consultar el pendiente relevante en [seguimiento](docs/seguimiento.md). Preservar cambios locales y funcionalidad existente.
+- Registrar cada pedido en seguimiento aunque cambie el tema. Si se interrumpe una tarea, anotar dónde quedó y cómo retomarla. Distinguir pedidos, propuestas y decisiones confirmadas.
 - Al cerrar, actualizar allí pendientes y bitácora con fecha, cambio, verificación y próximo paso. Reservar AGENTS.md para reglas estables.
 - Consultar según la tarea el [relevamiento](docs/relevamiento.md) o el [inventario de rutas, permisos y tablas](docs/inventario.md).
 
