@@ -36,6 +36,22 @@ class ActaPermutaTest extends TestCase
         return $form;
     }
 
+    public function test_intercambio_en_pares_y_modulo_adicional(): void
+    {
+        $form = $this->formulario();
+        $form->set('moduloA', $this->horas[1]->id)->set('moduloB', $this->horas[2]->id)
+            ->call('intercambiarModulos')->assertHasErrors('detalle')->assertSet('detallesCambio', []);
+
+        foreach ([1 => 4, 2 => 5] as $a => $b) {
+            $form->set('moduloA', $this->horas[$a]->id)->set('moduloB', $this->horas[$b]->id)
+                ->call('intercambiarModulos')->assertHasNoErrors()->assertSet('moduloA', null)->assertSet('moduloB', null);
+        }
+        $this->agregar($form, [6 => 3]);
+        $form->call('previsualizar')->assertHasNoErrors()->assertSee('6 celdas afectadas')
+            ->call('eliminarDetalleCambio', 0)->assertSet('vistaPrevia', []);
+        $this->assertCount(4, $form->get('detallesCambio'));
+    }
+
     private function agregar($form, array $movimientos): void
     {
         foreach ($movimientos as $de => $a) {

@@ -293,18 +293,20 @@
                     </div>
 
                     <hr class="my-4">
-                    <div class="mb-4">
-                        <span class="h5">4. Detalles del cambio</span>
-                    </div>
-
                     @if($tipo_cambio === 'permuta')
-                        <p class="text-muted">Agregá cada módulo de ambos docentes con su destino. Comprobá el intercambio completo antes de generar el acta.</p>
+                        @include('livewire.partials.intercambio-modulos')
+                        <details wire:ignore.self class="border rounded p-3 my-3" @if($errors->hasAny(['horario_base_id','dia_nuevo','nuevo_bloque_id','observaciones_detalle'])) open @endif>
+                            <summary class="fw-semibold">Mover un módulo por separado</summary>
+                            <p class="small text-muted mt-2">Usá esta opción para ocupar un hueco contiguo o elegir otro destino.</p>
+                    @else
+                        <h5 class="mb-4">4. Detalles del cambio</h5>
                     @endif
                     <div class="row g-2 mb-3">
                         <div class="col-md-4">
                             <select wire:model.live="horario_base_id" aria-label="Horario original" class="form-select" @disabled($this->horariosBaseCambio->isEmpty())>
                                 <option value="">Horario original...</option>
                                 @foreach($this->horariosBaseCambio as $h)
+                                @continue($tipo_cambio === 'permuta' && in_array($h->id, array_column($detallesCambio, 'horario_base_id')))
                                 @php
                                 $bloqueTexto = $h->bloque
                                 ? $h->bloque->nombre . ' (' . $h->bloque->hora_inicio?->format('H:i') . ' - ' . $h->bloque->hora_fin?->format('H:i') . ')'
@@ -356,15 +358,19 @@
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center mt-3 mb-4">
-                        <span class="h5">Detalle de horarios seleccionados</span>
+                        @if($tipo_cambio !== 'permuta') <span class="h5">Detalle de horarios seleccionados</span> @endif
 
                         <button type="button" wire:click="agregarDetalleCambio" class="btn btn-outline-secondary btn-sm">
                             Agregar bloque
                         </button>
                     </div>
 
+                    @if($tipo_cambio === 'permuta')
+                        </details>
+                    @endif
                     @error('detalle') <div class="text-danger small mb-2">{{ $message }}</div> @enderror
 
+                    @if($tipo_cambio !== 'permuta')
                     <table class="table table-sm table-bordered">
                         <thead>
                             <tr>
@@ -405,6 +411,7 @@
                             @endforelse
                         </tbody>
                     </table>
+                    @endif
                     @include('livewire.partials.cambio-horario-preview')
 
                     <hr class="my-4">

@@ -13,6 +13,43 @@ use Livewire\Attributes\Locked;
 
 trait SimulaMovimientos
 {
+    public ?int $moduloA = null;
+    public ?int $moduloB = null;
+
+    public function intercambiarModulos(): void
+    {
+        Gate::authorize($this->cambio ? 'schedule_changes.update' : 'schedule_changes.create');
+        $this->resetValidation();
+        $horas = $this->horariosBaseCambio->keyBy('id');
+        $a = $horas->get($this->moduloA);
+        $b = $horas->get($this->moduloB);
+        $usados = array_column($this->detallesCambio, 'horario_base_id');
+
+        if ($this->tipo_cambio !== 'permuta' || !$a || !$b
+            || $a->docenteVigente?->id !== (int) $this->docente_id
+            || $b->docenteVigente?->id !== $this->segundoDocenteId
+            || $a->curso_materia_id === $b->curso_materia_id
+            || in_array($a->id, $usados) || in_array($b->id, $usados)) {
+            $this->addError('detalle', 'Elegí un módulo disponible de cada docente.');
+            return;
+        }
+
+        if ($a->dia_semana === $b->dia_semana && $a->bloque_id === $b->bloque_id) {
+            $this->addError('detalle', 'Ambos módulos ya ocupan el mismo día y bloque.');
+            return;
+        }
+
+        foreach ([[$a, $b], [$b, $a]] as [$origen, $destino]) {
+            $this->detallesCambio[] = $this->normalizarDetalleCambio([
+                'horario_base_id' => $origen->id,
+                'dia_nuevo' => $destino->dia_semana,
+                'bloque_nuevo_id' => $destino->bloque_id,
+            ], $origen);
+        }
+        $this->resetDetalleCambioForm();
+        $this->invalidarActaPorDetalle();
+    }
+
     public ?int $segundoDocenteId = null;
     public ?int $segundaAsignacionId = null;
 

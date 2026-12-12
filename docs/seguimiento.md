@@ -20,6 +20,9 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 - [x] 11/12/2026 · Matías aceptó P01–P35 como base de trabajo. Preparado el [diseño técnico](diseno-permutas.md).
 - [x] 11/12/2026 · Etapa 1.1 · Simulación de solo lectura y pruebas de cálculo P01–P06, P18 y P22.
 - [x] 11/12/2026 · Etapa 1.2 · Participantes, vista previa, acta única, permisos y frizado institucional.
+- [x] 12/12/2026 · Rediseñar el punto 4 de permutas y explicar los conflictos de reserva.
+- [ ] 12/12/2026 · Permutas · Explicar la ocupación docente con nombre, curso, división, turno, materia, día y franja de la clase que impide el cambio. Agrupar módulos consecutivos de la misma clase y vigencia. Conservar el bloqueo y la propuesta cargada.
+- [ ] 12/12/2026 · Docentes · Incorporar grilla semanal de ocupación por docente en la institución activa, con curso, materia y huecos por turno. Propuesta para evaluar · abrirla desde la advertencia sin perder el borrador.
 - [ ] Etapa 1.3 · Aplicar y restituir movimientos con SCD2. Probar transacciones y concurrencia en MariaDB (P10–P16 y P35).
 - [ ] Prioridad baja · Evaluar cierre de divisiones con historial, cambios estructurales excepcionales y carga inicial por CSV.
 - [ ] 11/12/2026 · Compartir calendario lectivo con alumnos.
@@ -100,3 +103,15 @@ Codex implementó [cálculo y disponibilidad](diseno-permutas.md#etapa-11--simul
 Matías pidió implementar la etapa 1.2. Codex conectó el simulador al formulario y agregó el circuito de permutas hasta la firma. Se aplicó la migración incremental en MariaDB tras ensayarla con una escuela sintética. Las instituciones existentes quedaron frizadas. Se conservaron las versiones de horario.
 
 Pasaron 55 pruebas y 288 aserciones por motor en SQLite en memoria y MariaDB descartable. Compilación Vite correcta. Chromium con datos sintéticos en servidor local verificó conflicto, permuta de dos módulos por tres, seis celdas, acta, autorización y adjunto. En Apache se verificó la redirección al ingreso sin usar cuentas reales. Retomar en 1.3 con la aplicación transaccional de los movimientos. La firma todavía deja la grilla intacta.
+
+### 12/12/2026 · Revisión de usabilidad de la etapa 1.2
+
+Matías señaló la dificultad de reconstruir una permuta desde un listado y de interpretar una reserva. Codex separó los módulos por docente y agregó intercambio de a pares con opción de mover módulos individuales. El aviso identifica curso, día, horas, trámite, estado y vigencia en el mismo formulario. La consulta del trámite informado fue de solo lectura.
+
+Pasaron 56 pruebas con 307 aserciones por motor en SQLite y MariaDB aislados. Chromium completó dos pares y un módulo adicional hasta el adjunto, con control de ancho a 390 px. Pendiente la devolución de uso y la etapa 1.3.
+
+### 12/12/2026 · Disponibilidad docente al permutar
+
+Matías aprobó el diseño de dos columnas y pidió registrar la falta de contexto en los avisos. La consulta de solo lectura confirmó que el hueco del curso estaba ocupado para la docente en otro curso. Hay alertas de superposición, pero no se encontró una grilla semanal por docente. El simulador repite ambas franjas sin identificar la otra clase.
+
+Para retomar, reproducir con datos sintéticos una permuta de tres módulos por dos y un hueco. El docente que se mueve tiene tres módulos consecutivos en otro curso. Verificar que el aviso explique el bloqueo en una sola franja, que la grilla docente coincida y que se respete el acceso por institución. Sin cambios de código en esta revisión.

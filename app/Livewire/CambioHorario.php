@@ -376,6 +376,7 @@ class CambioHorario extends Component
 
     private function resetDetalleCambioForm(): void
     {
+        $this->moduloA = $this->moduloB = null;
         $this->horario_base_id = null;
         $this->nuevo_bloque_id = null;
         $this->dia_nuevo = null;
@@ -537,7 +538,7 @@ class CambioHorario extends Component
         return HorarioBase::query()
             ->vigente()
             ->conDocenteVigente()
-            ->with(['curso', 'cmDocenteVigente'])
+            ->with(['curso', 'cmDocenteVigente', 'bloque', 'cursoMateria.materia', 'docenteVigente'])
             ->whereIn('curso_materia_id', $this->participantes())
             ->orderBy('dia_semana')
             ->orderBy('bloque_id');

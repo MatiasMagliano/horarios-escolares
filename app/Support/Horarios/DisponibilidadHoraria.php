@@ -44,7 +44,18 @@ final class DisponibilidadHoraria
                 $posicion = "{$origen->curso_id}:{$origen->dia_semana}:{$origen->bloque_id}";
                 $destino = "{$origen->curso_id}:{$detalle->dia_nuevo}:{$detalle->bloque_nuevo_id}";
                 if ($hasta >= $desde && (isset($afectadas[$posicion]) || isset($afectadas[$destino]))) {
-                    $conflictos['reserva'][$cambio->id] = "La celda ya está comprometida por el trámite #{$cambio->id}.";
+                    $periodo = $cambio->fecha_hasta
+                        ? 'del '.$cambio->fecha_desde->format('d/m/Y').' al '.$cambio->fecha_hasta->format('d/m/Y').' inclusive'
+                        : 'desde el '.$cambio->fecha_desde->format('d/m/Y').', sin vencimiento';
+                    foreach ([$posicion, $destino] as $clave) {
+                        if (!isset($afectadas[$clave])) {
+                            continue;
+                        }
+                        $franja = $afectadas[$clave];
+                        $celda = $origen->curso->nombre_completo.' · '.$franja->descripcion();
+                        $conflictos['reserva']["{$cambio->id}:{$clave}"] =
+                            "{$celda} está reservado por el trámite #{$cambio->id} ({$cambio->tipo_cambio} {$cambio->duracion}, {$cambio->estado}) {$periodo}.";
+                    }
                 }
 
                 // Hasta incorporar la programación explícita, el firmado reserva el destino.
@@ -102,7 +113,7 @@ final class DisponibilidadHoraria
                 ->orWhere(fn ($q) => $q->where('estado', 'firmado')
                     ->where(fn ($q) => $q->whereNull('fecha_hasta')->orWhereDate('fecha_hasta', '>=', $desde)))
                 ->orWhere(fn ($q) => $q->where('estado', 'activo')->where('duracion', 'temporal')))
-            ->with('detalles.horarioBase.cursoMateria.cmDocentes')
+            ->with(['detalles.horarioBase.cursoMateria.cmDocentes', 'detalles.horarioBase.curso'])
             ->get()->keyBy('id');
     }
 

@@ -119,7 +119,10 @@ class SimuladorCambioHorarioTest extends TestCase
         ]);
         $cambio->detalles()->create($this->movimiento(1, 3));
         foreach ([[1 => 7], [2 => 3]] as $caso) {
-            $this->assertArrayHasKey('reserva', $this->simular($caso, 'cambio')['conflictos']);
+            $aviso = $this->simular($caso, 'cambio')['conflictos']['reserva'][0];
+            $this->assertStringContainsString("trámite #{$cambio->id} (cambio temporal, borrador)", $aviso);
+            $this->assertStringContainsString('del 04/05/2026 al 10/05/2026 inclusive', $aviso);
+            $this->assertStringContainsString(isset($caso[1]) ? 'lunes 08:00–08:40' : 'lunes 09:20–10:00', $aviso);
         }
         $this->assertSame([], $this->simular([2 => 7], 'cambio')['conflictos']);
         $this->assertSame([], $this->simular([1 => 3], 'cambio', $cambio)['conflictos']);

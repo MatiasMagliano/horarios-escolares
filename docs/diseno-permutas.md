@@ -28,7 +28,7 @@ $resultado = app(\App\Support\Horarios\SimuladorCambioHorario::class)->simular(
 
 ## Etapa 1.2 · Formulario y frizado implementados
 
-En Cambios de horario → Nuevo cambio → Permuta, elegir dos docentes y sus asignaciones. Agregar cada movimiento y pulsar «Comprobar movimientos». La comparación muestra las celdas afectadas antes y después. El formulario vuelve a simular al guardar y al autorizar. Las modificaciones del borrador quedan en memoria hasta guardar.
+En Cambios de horario → Nuevo cambio → Permuta, elegir dos docentes y sus asignaciones. Marcar un módulo por docente y pulsar «Intercambiar» para cada par. Para destinos adicionales usar «Mover un módulo por separado». Pulsar «Comprobar movimientos» al completar la propuesta. La comparación muestra las celdas afectadas antes y después. El formulario vuelve a simular al guardar y al autorizar. Las modificaciones del borrador quedan en memoria hasta guardar.
 
 Generar y finalizar un acta única, guardar el borrador y autorizar. Secretaría imprime el PDF y adjunta la copia firmada en PDF, JPG o PNG de hasta 5 MB. La casilla registra la verificación humana de ambas firmas. Los adjuntos nuevos se guardan en almacenamiento privado. Las permutas quedan en firmado hasta implementar la aplicación SCD2 en 1.3.
 
