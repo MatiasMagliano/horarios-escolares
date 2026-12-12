@@ -1,17 +1,20 @@
 <?php
 
 namespace Tests\Feature;
-use App\Models\User;
 
 use App\Livewire\CambioHorario;
 use App\Livewire\HorarioCurso;
+use App\Livewire\HorarioDocente;
 use App\Models\CambioHorario as Tramite;
 use App\Models\HorarioBase;
 use App\Models\Institucion;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\GrillaSintetica;
 use Tests\TestCase;
 
@@ -50,6 +53,127 @@ class ActaPermutaTest extends TestCase
         $form->call('previsualizar')->assertHasNoErrors()->assertSee('6 celdas afectadas')
             ->call('eliminarDetalleCambio', 0)->assertSet('vistaPrevia', []);
         $this->assertCount(4, $form->get('detallesCambio'));
+    }
+
+    public function test_p02a_p02c_hueco_antes_o_despues_de_los_pares(): void
+    {
+        $vistas = [];
+        $libre = 'libre:1:'.$this->bloques[3]->id;
+        foreach ([[[0, 6], [1, 4], [2, 5]], [[1, 4], [2, 5], [0, 6]]] as $orden) {
+            $form = $this->formulario()->assertSee('Libre en el curso');
+            foreach ($orden as [$a,$b]) {
+                $form->set('moduloA', $a ? $this->horas[$a]->id : $libre)->set('moduloB', $this->horas[$b]->id)
+                    ->call('intercambiarModulos')->assertHasNoErrors();
+            }
+            $form->call('previsualizar')->assertSee('6 celdas afectadas');
+            $vistas[] = $form->get('vistaPrevia');
+            $form->set('moduloA', $libre)->set('moduloB', $this->horas[6]->id)
+                ->call('intercambiarModulos')->assertHasErrors('detalle');
+            $form->call('eliminarDetalleCambio', array_search($this->horas[6]->id, array_column($form->get('detallesCambio'), 'horario_base_id')))
+                ->assertSet('vistaPrevia', [])->assertSee('Libre en el curso');
+        }
+        $this->assertSame(...$vistas);
+    }
+
+    public function test_p02b_hueco_inicial_con_participantes_invertidos_y_recreo(): void
+    {
+        [$this->matematica, $this->biologia] = [$this->biologia, $this->matematica];
+        $form = $this->formulario();
+        $libre = 'libre:1:'.$this->bloques[3]->id;
+        $form->set('moduloA', $libre)->set('moduloB', $libre)->call('intercambiarModulos')->assertHasErrors('detalle');
+        $form->set('moduloA', $this->horas[6]->id)->set('moduloB', 'libre:1:'.$this->bloques[8]->id)
+            ->call('intercambiarModulos')->assertHasErrors('detalle');
+        $form->set('moduloB', $libre)->call('intercambiarModulos')->assertHasNoErrors()
+            ->assertSet('detallesCambio.0.bloque_nuevo_id', $this->bloques[3]->id)
+            ->call('eliminarDetalleCambio', 0);
+        $this->hora($this->materia($this->curso, 'Arte', 1), 3);
+        $form->set('moduloA', $this->horas[6]->id)->set('moduloB', $libre)->call('intercambiarModulos')->assertHasErrors('detalle')->assertSet('detallesCambio', []);
+    }
+
+    public function test_p04a_el_hueco_corresponde_al_curso_que_recibe_la_clase(): void
+    {
+        $otro = $this->curso('B');
+        $this->biologia = $this->materia($otro, 'Teatro', 1);
+        $h = $this->hora($this->biologia, 5);
+        $form = $this->formulario();
+        $libre = 'libre:1:'.$this->bloques[3]->id;
+        $this->hora($this->materia($this->curso, 'Arte', 1), 3);
+        $form->set('moduloA', $libre)->set('moduloB', $h->id)->call('intercambiarModulos')->assertHasNoErrors()
+            ->assertSet('detallesCambio.0.curso_id', $otro->id);
+        $form->call('eliminarDetalleCambio', 0);
+        $this->hora($this->materia($otro, 'Canto', 1), 3);
+        $form->set('moduloA', $libre)->set('moduloB', $h->id)->call('intercambiarModulos')->assertHasErrors('detalle');
+    }
+
+    public function test_p05a_p05b_aviso_agrupado_por_clase_y_vigencia(): void
+    {
+        $id = $this->biologia->cmDocenteVigente->docente_id;
+        $cm = $this->materia($this->curso('B'), 'Química', 3, $id);
+        foreach ([1, 2, 3] as $i) {
+            $ultima = $this->hora($cm, $i);
+        }
+        $form = $this->formulario();
+        $this->agregar($form, [1 => 4, 2 => 5, 4 => 1, 5 => 2, 6 => 3]);
+        $form->call('previsualizar')->assertHasErrors('simulacion')->assertSee('08:00–10:00')
+            ->assertSee('Química en 1° B')->assertSee('Ver horario del docente');
+        $this->assertCount(1, $form->get('avisosDocentes'));
+        $ultima->update(['vigente_hasta' => '2026-05-10']);
+        $form->call('previsualizar')->assertSee('08:00–09:20')->assertSee('09:20–10:00');
+        $this->assertCount(2, $form->get('avisosDocentes'));
+        $form->set('fecha_hasta', '2026-05-09')->assertSet('avisosDocentes', [])->assertDontSee('Ver horario del docente');
+    }
+
+    public function test_p05c_grilla_segun_fecha_de_suplencia(): void
+    {
+        $cm = $this->matematica;
+        $id = $cm->cmDocenteVigente->docente_id;
+        $cm->cmDocenteVigente->update(['es_vigente' => false, 'vigente_hasta' => '2026-05-10']);
+        $cm->cmDocentes()->create(['docente_id' => $this->biologia->cmDocenteVigente->docente_id, 'vigente_desde' => '2026-05-11']);
+        Livewire::test(HorarioDocente::class)->call('abrir', $id, '2026-05-10')->assertSee('1° A')
+            ->set('fecha', '2026-05-11')->assertDontSee('1° A')->assertSee('Libre');
+    }
+
+    public function test_p05d_acceso_limitado_por_escuela_y_teachers_view(): void
+    {
+        $id = $this->matematica->cmDocenteVigente->docente_id;
+        $otra = Institucion::create(['slug' => 'otra', 'nombre_institucion' => 'Otra']);
+        auth()->user()->activarInstitucion($otra);
+        $this->withSession(['institucion_id' => $otra->id]);
+        Livewire::test(HorarioDocente::class)->call('abrir', $id)->assertNotFound();
+        $this->withSession(['institucion_id' => $this->curso->institucion_id]);
+        $user = User::factory()->create(['institucion_activa_id' => $this->curso->institucion_id]);
+        $user->instituciones()->attach($this->curso->institucion_id, ['activo' => true]);
+        $this->actingAs($user);
+        Livewire::test(HorarioDocente::class)->call('abrir', $id)->assertForbidden();
+    }
+
+    public function test_el_aviso_sin_teachers_view_bloquea_sin_revelar_la_clase(): void
+    {
+        $id = $this->biologia->cmDocenteVigente->docente_id;
+        $this->hora($this->materia($this->curso('B'), 'Química', 1, $id), 1);
+        $this->usuarioConRol('administrador');
+        auth()->user()->roles->first()->revokePermissionTo('teachers.view');
+        auth()->user()->unsetRelation('roles');
+        $form = $this->formulario();
+        $this->agregar($form, [1 => 4, 4 => 1]);
+        $form->call('previsualizar')->assertHasErrors('simulacion')->assertSee('Hay una superposición docente')
+            ->assertSet('avisosDocentes', [])->assertDontSee('Ver horario del docente')->assertDontSee('Química en');
+    }
+
+    public function test_p05e_reserva_sobrevenida_antes_de_guardar(): void
+    {
+        $form = $this->formulario();
+        $this->agregar($form, [1 => 4, 2 => 5, 4 => 1, 5 => 2, 6 => 3]);
+        $form->call('previsualizar')->assertHasNoErrors();
+        $reserva = Tramite::create([
+            'docente_id' => $this->matematica->cmDocenteVigente->docente_id, 'curso_id' => $this->curso->id,
+            'materia_id' => $this->matematica->materia_id, 'tipo_cambio' => 'cambio',
+            'duracion' => 'temporal', 'fecha_desde' => '2026-05-11', 'fecha_hasta' => '2026-05-17', 'estado' => 'firmado',
+        ]);
+        $reserva->detalles()->create(['horario_base_id' => $this->horas[1]->id, 'dia_nuevo' => 1, 'bloque_nuevo_id' => $this->bloques[3]->id]);
+        $form->call('guardar')->assertHasErrors('simulacion')->assertSee('11/05/2026');
+        $this->assertCount(5, $form->get('detallesCambio'));
+        $form->set('fecha_hasta', '2026-05-10')->call('previsualizar')->assertHasNoErrors();
     }
 
     private function agregar($form, array $movimientos): void
@@ -141,13 +265,14 @@ class ActaPermutaTest extends TestCase
         $this->assertTrue(Institucion::findOrFail($id)->grilla_frizada);
         $this->assertFalse($b->refresh()->grilla_frizada);
     }
+
     private function usuarioConRol(string $nombre): void
     {
         $id = $this->curso->institucion_id;
-        $this->seed(\Database\Seeders\PermissionSeeder::class);
+        $this->seed(PermissionSeeder::class);
         $user = User::factory()->create(['institucion_activa_id' => $id]);
         $user->instituciones()->attach($id, ['activo' => true]);
-        app(\Spatie\Permission\PermissionRegistrar::class)->setPermissionsTeamId($id);
+        app(PermissionRegistrar::class)->setPermissionsTeamId($id);
         $user->assignRole($nombre);
         $this->actingAs($user);
     }

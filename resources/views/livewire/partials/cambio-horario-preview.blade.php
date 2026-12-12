@@ -13,7 +13,15 @@
             <strong>Revisá los movimientos antes de continuar.</strong>
             <ul class="mb-0">
                 @foreach($errors->get('simulacion') as $motivo)
-                    <li>{{ $motivo }}</li>
+                    <li class="mb-1">{{ $motivo }}
+                        @can('teachers.view')
+                            @if($aviso = collect($avisosDocentes)->firstWhere('mensaje', $motivo))
+                                @php($datos = ['docente' => $aviso['docente'], 'fecha' => $aviso['desde'], 'franja' => array_intersect_key($aviso, array_flip(['dia','inicio','fin','desde','hasta']))])
+                                <button type="button" class="btn btn-sm btn-outline-dark"
+                                    x-on:click="$dispatch('consultar-docente', @js($datos))">Ver horario del docente</button>
+                            @endif
+                        @endcan
+                    </li>
                 @endforeach
             </ul>
         </div>

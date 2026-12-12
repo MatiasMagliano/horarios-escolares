@@ -217,6 +217,8 @@ class CambioHorario extends Component
     {
         $teniaActa = (bool) $this->acta || $this->acta_finalizada || (bool) $this->cambio?->acta;
 
+        unset($this->huecos);
+        $this->avisosDocentes = [];
         $this->vistaPrevia = [];
         $this->resetValidation();
         $this->acta = '';
@@ -323,6 +325,7 @@ class CambioHorario extends Component
 
         return [
             'id' => $detalle['id'] ?? null,
+            'curso_id' => $horario?->curso_id,
             'curso_materia_id' => $horario?->curso_materia_id,
             'cm_docente_id' => $detalle['cm_docente_id'] ?? $horario?->cmDocenteVigente?->id,
             'docente_id' => $horario?->docenteVigente?->id,
@@ -403,7 +406,7 @@ class CambioHorario extends Component
 
         $this->resetValidation();
         $this->resetDetalleCambioForm();
-        $this->reset('vistaPrevia', 'segundoDocenteId', 'segundaAsignacionId');
+        $this->reset('avisosDocentes', 'vistaPrevia', 'segundoDocenteId', 'segundaAsignacionId');
         $this->cambio = $cambio;
         $this->modo = 'formulario';
         $this->duracion = $cambio->duracion;
@@ -605,7 +608,7 @@ class CambioHorario extends Component
             'fecha_hasta',
         ];
 
-        if (in_array($property, $camposQueInvalidanActa, true) && ($this->vistaPrevia || $this->acta || $this->acta_finalizada)) {
+        if (in_array($property, $camposQueInvalidanActa, true) && ($this->getErrorBag()->has('simulacion') || $this->avisosDocentes || $this->vistaPrevia || $this->acta || $this->acta_finalizada)) {
             $this->invalidarActaPorDetalle();
         }
     }

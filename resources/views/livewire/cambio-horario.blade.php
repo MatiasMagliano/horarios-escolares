@@ -1,4 +1,7 @@
 <div>
+    @can('teachers.view')
+        <livewire:horario-docente />
+    @endcan
     @if($modo === 'listado')
 
     <div class="d-flex justify-content-between mb-3">

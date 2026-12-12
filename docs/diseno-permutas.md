@@ -28,11 +28,34 @@ $resultado = app(\App\Support\Horarios\SimuladorCambioHorario::class)->simular(
 
 ## Etapa 1.2 · Formulario y frizado implementados
 
-En Cambios de horario → Nuevo cambio → Permuta, elegir dos docentes y sus asignaciones. Marcar un módulo por docente y pulsar «Intercambiar» para cada par. Para destinos adicionales usar «Mover un módulo por separado». Pulsar «Comprobar movimientos» al completar la propuesta. La comparación muestra las celdas afectadas antes y después. El formulario vuelve a simular al guardar y al autorizar. Las modificaciones del borrador quedan en memoria hasta guardar.
+En Cambios de horario → Nuevo cambio → Permuta, elegir dos docentes y sus asignaciones. Marcar un módulo por docente y pulsar «Intercambiar» para cada par. Para un módulo adicional, seleccionar una clase y un hueco contiguo en la columna opuesta. «Mover un módulo por separado» permite elegir manualmente el destino. Pulsar «Comprobar movimientos» al completar la propuesta. La comparación muestra las celdas afectadas antes y después. El formulario vuelve a simular al guardar y al autorizar. Las modificaciones del borrador quedan en memoria hasta guardar.
 
-Generar y finalizar un acta única, guardar el borrador y autorizar. Secretaría imprime el PDF y adjunta la copia firmada en PDF, JPG o PNG de hasta 5 MB. La casilla registra la verificación humana de ambas firmas. Los adjuntos nuevos se guardan en almacenamiento privado. Las permutas quedan en firmado hasta implementar la aplicación SCD2 en 1.3.
+Generar y finalizar un acta única, guardar el borrador y autorizar. Secretaría imprime el PDF y adjunta la copia firmada en PDF, JPG o PNG de hasta 5 MB. La casilla registra la verificación humana de ambas firmas. Los adjuntos nuevos se guardan en almacenamiento privado. Las permutas quedan en firmado hasta implementar la aplicación SCD2 en 1.3.3.
 
 Las instituciones existentes quedan frizadas al migrar. Las creadas con el modelo Institucion comienzan en carga inicial. El frizado abarca todos los cursos y se vuelve a comprobar al guardar. Superadministración puede frizar, pero no editar celdas.
+
+<a id="ocupacion-docente"></a>
+## 1.3.1 · Ocupación docente y permutas asimétricas
+
+**Implementado en 1.3.2.** Mantener las dos columnas del intercambio. Ante una superposición, explicar quién está ocupado, en qué curso y materia, en qué turno y durante qué franja. Mostrar la vigencia cuando el conflicto solo cubra parte del período solicitado. Mantener el bloqueo.
+
+1. En `DisponibilidadHoraria::comparar`, conservar los datos de la clase que impide el movimiento y el intervalo común de vigencia. Mantener compatibles los mensajes de validación del simulador. Agrupar por docente, curso, materia, turno, día, vigencia y origen de la ocupación. Unir únicamente franjas contiguas. Distinguir reservas de clases vigentes.
+2. Desde el aviso, «Ver horario del docente» abre una vista de solo lectura dentro del formulario. Resaltar las celdas en conflicto y abrir en la primera fecha afectada. Al cerrar, conservar participantes, movimientos, fechas, observaciones y acta. Desde Docentes, reutilizar la vista con la fecha de hoy.
+3. Mostrar la semana tipo vigente en la fecha elegida, con días en columnas y bloques por turno en filas. Identificar curso, división y materia. Distinguir huecos, recreos y reservas. Permitir cambiar la fecha sin alterar la solicitud. Si se trata de una propuesta todavía sin aplicar, identificarla por separado.
+4. Compartir la consulta de ocupación entre grilla y simulador, respetando las vigencias del horario y de la asignación docente. Comparar horas reales incluso con bloques de distinto identificador. Limitar la consulta a la institución activa. Matías confirmó `teachers.view` para la grilla, además del acceso a la pantalla de entrada. Se conservan los permisos de escritura. Validar en servidor y ocultar el acceso cuando falte permiso.
+
+**Huecos en las dos columnas.** Para armar un intercambio de dos por tres desde el mismo panel, completar cada tramo con los bloques de clase contiguos del curso y turno, antes y después. Identificar «Libre en el curso» y permitir elegirlo como destino del módulo adicional. El hueco no tiene docente, no aporta horas ni genera un movimiento inverso. Excluir recreos y señalar las reservas.
+
+Ejemplo en 1.º A · Mostrar el martes 07:10–07:50 libre junto a las dos clases de 07:50–09:10. Permitir proponer el traslado de los tres módulos del miércoles a ese tramo completo y de las dos clases del martes a dos módulos del miércoles. Mostrar dónde queda el hueco resultante. Conservar las cargas de ambos docentes. Si el docente entrante está ocupado en otro curso, mantener visible el hueco del curso, explicar la superposición y bloquear la confirmación.
+
+**Reglas de interacción de 1.3.2**
+
+- Dos clases seleccionadas generan dos movimientos recíprocos. Una clase y un hueco generan uno solo. Permitir preparar el adicional antes o después de los pares. Deshabilitar dos huecos, orígenes ya usados y destinos duplicados. Al quitar un movimiento, recalcular los destinos disponibles. Validar la contigüidad del conjunto al comprobar la propuesta.
+- Si participan dos cursos, cada clase conserva su curso. Identificar en pantalla el curso donde se busca el hueco y comprobar allí la franja de destino, aunque se muestre en la columna opuesta. Evaluar día y horas reales, turno y bloques habilitados. La disponibilidad del otro curso por sí sola no habilita el traslado.
+- Consultar el período solicitado completo, incluidas las reservas aplicables y excluyendo el propio borrador. Al cambiar fechas o movimientos, descartar resultados anteriores. Revalidar en servidor al simular, guardar y autorizar. Si aparece una ocupación nueva, conservar la propuesta para corregirla y bloquear el avance.
+- La simulación devuelve mensajes, deja vacía la vista previa cuando hay conflictos y entrega datos estructurados del conflicto para abrir la grilla y resaltar la franja sin interpretar el texto. Sin permiso de consulta, mantener el bloqueo con un aviso mínimo, sin exponer la clase ajena en la respuesta Livewire.
+
+Verificar P02a–P02c, P04a y [P05a–P05e](pruebas-permutas.md#ocupacion-docente) en SQLite y MariaDB descartable y recorrer ambos accesos en navegador. La etapa incluye preparar y simular los movimientos sin escribir horarios. La aplicación y restitución de movimientos corresponde a 1.3.3.
 
 ## Decisión propuesta
 
@@ -103,7 +126,9 @@ Para cada celda cuyo contenido cambie, cerrar la versión previa al día anterio
 |---|---|---|
 | 1 | Cálculo de movimientos y conflictos con pruebas sintéticas, sin escribir horarios | P01–P06, P18, P22 |
 | 2 | Captura de los dos participantes, vista previa y acta, permisos y frizado institucional | P07–P09, P17, P21, P24–P25, P31–P32, P34 |
-| 3 | Aplicación y restitución SCD2 en transacciones. Ensayar concurrencia en MariaDB descartable | P10–P16, P35 |
+| 3.1 | Plan de ocupación docente y huecos | P02a–P02c, P04a, P05a–P05e |
+| 3.2 | Huecos seleccionables, avisos agrupados y grilla semanal por docente | P02a–P02c, P04a, P05a–P05e |
+| 3.3 | Aplicación y restitución SCD2 en transacciones. Ensayar concurrencia en MariaDB descartable | P10–P16, P35 |
 | 4 | Programación, cierres, incidencias, calendario y avisos | P19–P20, P23, P26–P30 |
 | Independiente | Carga CSV de instituciones nuevas si se adopta | P33 |
 

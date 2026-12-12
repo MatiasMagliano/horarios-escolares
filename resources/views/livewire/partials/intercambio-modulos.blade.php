@@ -2,11 +2,11 @@
 @if(!$segundaAsignacionId || !$materia_id)
     <p class="text-muted">Elegí los dos docentes y sus materias para ver los horarios disponibles.</p>
 @else
-    <p>Marcá un horario de cada lado y pulsá «Intercambiar». Repetí el paso para mover más módulos.</p>
+    <p>Marcá una clase de cada lado para intercambiarlas. Para mover un módulo adicional, marcá una clase y un hueco del otro lado.</p>
     <div class="row g-3">
         @foreach(['moduloA' => $docente_id, 'moduloB' => $segundoDocenteId] as $campo => $persona)
             @php
-                $horas = $this->horariosBaseCambio->filter(fn($h) => $h->docenteVigente?->id == $persona);
+                $horas = $this->lados[$campo];
                 $primera = $horas->first();
                 $movidos = collect($detallesCambio)->where('docente_id', $persona);
                 $color = $loop->first ? 'primary' : 'success';
@@ -20,7 +20,26 @@
                         </div>
                         <div class="small">{{ $primera?->docenteVigente->nombre_completo }} · {{ $primera?->curso->nombre_completo }}</div>
                     </header>
-                    @foreach($horas as $hora)
+                    @php
+                        $filas = $horas->toBase()->map(fn($h) => ['hora' => $h, 'dia' => $h->dia_semana, 'bloque' => $h->bloque])
+                            ->union($this->huecos[$campo])
+                            ->sortBy(fn($f) => [$f['dia'], $f['bloque']->hora_inicio->format('H:i')]);
+                    @endphp
+                    @foreach($filas as $clave => $fila)
+                        @if(!isset($fila['hora']))
+                            <label class="border-top p-3 d-flex gap-2 align-items-center bg-body-tertiary" wire:key="{{ $campo }}-{{ $clave }}">
+                                <input type="radio" name="{{ $campo }}" wire:model="{{ $campo }}" value="{{ $clave }}"
+                                    @disabled($fila['estado']) class="form-check-input mt-0 flex-shrink-0">
+                                <span>
+                                    {{ $this->diaSemanaTexto($fila['dia']) }} · {{ $this->bloqueTextoActa($fila['bloque']) }}
+                                    <small class="d-block {{ $fila['estado'] ? 'text-muted' : 'text-success' }}">
+                                        {{ $fila['estado'] ?? 'Libre en el curso' }} · {{ $fila['curso']->nombre_completo }}
+                                    </small>
+                                </span>
+                            </label>
+                            @continue
+                        @endif
+                        @php($hora = $fila['hora'])
                         @php($indice = $movidos->search(fn($d) => $d['horario_base_id'] == $hora->id))
                         <div class="border-top" wire:key="modulo-{{ $hora->id }}-{{ $indice === false ? 'libre' : 'movido' }}">
                             @if($indice === false)

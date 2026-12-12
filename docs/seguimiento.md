@@ -21,9 +21,9 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 - [x] 11/12/2026 · Etapa 1.1 · Simulación de solo lectura y pruebas de cálculo P01–P06, P18 y P22.
 - [x] 11/12/2026 · Etapa 1.2 · Participantes, vista previa, acta única, permisos y frizado institucional.
 - [x] 12/12/2026 · Rediseñar el punto 4 de permutas y explicar los conflictos de reserva.
-- [ ] 12/12/2026 · Permutas · Explicar la ocupación docente con nombre, curso, división, turno, materia, día y franja de la clase que impide el cambio. Agrupar módulos consecutivos de la misma clase y vigencia. Conservar el bloqueo y la propuesta cargada.
-- [ ] 12/12/2026 · Docentes · Incorporar grilla semanal de ocupación por docente en la institución activa, con curso, materia y huecos por turno. Propuesta para evaluar · abrirla desde la advertencia sin perder el borrador.
-- [ ] Etapa 1.3 · Aplicar y restituir movimientos con SCD2. Probar transacciones y concurrencia en MariaDB (P10–P16 y P35).
+- [x] 12/12/2026 · 1.3.1 · [Planificar la ocupación docente y los huecos](diseno-permutas.md#ocupacion-docente) y ampliar P02, P04 y P05. Plan revisado.
+- [x] 12/12/2026 · 1.3.2 · Incorporar huecos seleccionables a las dos columnas para permutas asimétricas. Implementar avisos agrupados y grilla semanal por docente desde Docentes y la simulación. Conservar el borrador y verificar P02a–P02c, P04a y P05a–P05e.
+- [ ] 1.3.3 · Aplicar y restituir movimientos con SCD2. Probar transacciones y concurrencia en MariaDB (P10–P16 y P35).
 - [ ] Prioridad baja · Evaluar cierre de divisiones con historial, cambios estructurales excepcionales y carga inicial por CSV.
 - [ ] 11/12/2026 · Compartir calendario lectivo con alumnos.
 - [ ] 11/12/2026 · Avisar vencimientos temporales con al menos siete días de anticipación. Tarjeta de dashboard propuesta en P23.
@@ -115,3 +115,21 @@ Pasaron 56 pruebas con 307 aserciones por motor en SQLite y MariaDB aislados. Ch
 Matías aprobó el diseño de dos columnas y pidió registrar la falta de contexto en los avisos. La consulta de solo lectura confirmó que el hueco del curso estaba ocupado para la docente en otro curso. Hay alertas de superposición, pero no se encontró una grilla semanal por docente. El simulador repite ambas franjas sin identificar la otra clase.
 
 Para retomar, reproducir con datos sintéticos una permuta de tres módulos por dos y un hueco. El docente que se mueve tiene tres módulos consecutivos en otro curso. Verificar que el aviso explique el bloqueo en una sola franja, que la grilla docente coincida y que se respete el acceso por institución. Sin cambios de código en esta revisión.
+
+### 12/12/2026 · 1.3.1 · Planificación de la ocupación docente
+
+Verificado el commit `1eb29ba` de la interfaz de permutas con árbol limpio. Matías propuso separar planificación e implementación. Se documentaron el flujo, las reglas de consulta y cuatro casos de aceptación. Se propone reservar 1.3.3 para la escritura SCD2 y conservar 1.4 para programación y cierres. Próximo paso en 1.3.2 · empezar por reproducir P05a con datos sintéticos.
+
+### 12/12/2026 · 1.3.1 · Huecos en permutas asimétricas
+
+Matías señaló que el martes a las 07:10 no aparece en las columnas. Se verificó que el panel solo recorre clases asignadas. Se amplió la planificación para distinguir un hueco del curso de la disponibilidad docente. En 1.3.2 probar primero el armado válido de dos por tres (P02a), luego sus variantes (P02b) y el bloqueo por otro curso (P05a).
+
+### 12/12/2026 · Revisión de 1.3.1
+
+Se contrastó el plan con el simulador, el formulario y los permisos. Se añadieron P02c, P04a y P05e para cubrir el orden de selección, el curso donde se comprueba el hueco y los cambios de disponibilidad entre operaciones. Quedan nueve casos de aceptación para ejecutar en 1.3.2. Se propone reutilizar `schedules.view` y limitar el aviso si falta ese permiso. Sin cambios de aplicación ni de datos.
+
+### 12/12/2026 · 1.3.2 · Ocupación docente y huecos
+
+Matías confirmó `teachers.view` para la consulta. Codex incorporó [HorarioDocente](../app/Livewire/HorarioDocente.php) en Docentes y en las alertas del simulador, agrupación de conflictos y [huecos seleccionables](../app/Support/Horarios/HuecosPermuta.php). Se mantienen los permisos de escritura. Sin migraciones.
+
+Pasaron 64 pruebas y 392 aserciones por motor en SQLite en memoria y MariaDB descartable. Compilación Vite correcta. Chromium con datos sintéticos verificó la permuta de dos por tres hasta la firma y la consulta desde Docentes. Con el hueco del martes a las 07:10, una clase simultánea en otro curso generó un aviso de 07:10 a 09:10. Se resaltaron tres módulos y se conservaron cinco movimientos al cambiar la fecha y cerrar. En Apache se comprobó la redirección al ingreso de ambas rutas. Próximo paso en 1.3.3 · aplicación y restitución SCD2.

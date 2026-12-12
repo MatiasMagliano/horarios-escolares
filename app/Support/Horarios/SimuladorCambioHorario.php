@@ -4,7 +4,6 @@ namespace App\Support\Horarios;
 
 use App\Models\BloqueHorario;
 use App\Models\CambioHorario;
-use App\Models\HorarioBase;
 use App\Support\Instituciones\InstitucionContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +20,7 @@ final class SimuladorCambioHorario
      * Vista previa de solo lectura. El trámite en edición debe provenir del servidor.
      *
      * @param  list<array{horario_base_id:int,dia_nuevo:int,bloque_nuevo_id:int}>  $detalles
-     * @return array{celdas:list<array>,conflictos:array<string,list<string>>}
+     * @return array{celdas:list<array>,conflictos:array<string,list<string>>,avisos?:array}
      */
     public function simular(string $tipo, array $detalles, string $desde, ?string $hasta = null, ?CambioHorario $actual = null): array
     {
@@ -36,7 +35,7 @@ final class SimuladorCambioHorario
         $actual->load('detalles.horarioBase.cmDocenteVigente');
         foreach ($actual->detalles as $detalle) {
             if (($detalle->cm_docente_id || $actual->tipo_cambio === 'permuta')
-                && (!$detalle->cm_docente_id || $detalle->cm_docente_id !== $detalle->horarioBase?->cmDocenteVigente?->id)) {
+                && (! $detalle->cm_docente_id || $detalle->cm_docente_id !== $detalle->horarioBase?->cmDocenteVigente?->id)) {
                 throw new \DomainException('Cambió la asignación docente. Volvé a preparar el acta.');
             }
         }
@@ -76,14 +75,8 @@ final class SimuladorCambioHorario
         // Para comprobar ocupación bastan los días de destino y las versiones de origen.
         $ids = array_map('intval', array_column($detalles, 'horario_base_id'));
         $dias = array_unique(array_column($detalles, 'dia_nuevo'));
-        $horarios = HorarioBase::query()
+        $horarios = $this->disponibilidad->horarios($desde, $fin)
             ->where(fn ($q) => $q->whereIn('dia_semana', $dias)->orWhereIn('id', $ids))
-            ->where('vigente_desde', '<=', $fin)
-            ->where(fn ($q) => $q->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>=', $desde))
-            ->whereNotNull('curso_materia_id')
-            ->with(['curso', 'cursoMateria.cmDocentes' => fn ($q) => $q
-                ->where('vigente_desde', '<=', $fin)
-                ->where(fn ($q) => $q->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>=', $desde))])
             ->get()->keyBy('id');
 
         $origenes = $destinos = $participantes = $docentes = [];
@@ -129,12 +122,13 @@ final class SimuladorCambioHorario
         }
 
         $afectadas = $origenes + $destinos;
+        $avisos = [];
         $conflictos = $this->disponibilidad->conflictos(
             $afectadas, $destinos, $horarios->except($ids),
-            $bloques, $desde, $fin, $actual
+            $bloques, $desde, $fin, $actual, $avisos
         );
         if ($conflictos) {
-            return ['celdas' => [], 'conflictos' => $conflictos];
+            return ['celdas' => [], 'conflictos' => $conflictos, 'avisos' => $avisos];
         }
 
         return $this->vistaPrevia($origenes, $destinos);

@@ -5,10 +5,23 @@ namespace App\Support\Horarios;
 use App\Models\BloqueHorario;
 use App\Models\CambioHorario;
 use App\Models\HorarioBase;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 final class DisponibilidadHoraria
 {
+    public function horarios(string $desde, string $fin): Builder
+    {
+        return HorarioBase::query()
+            ->where('vigente_desde', '<=', $fin)
+            ->where(fn ($q) => $q->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>=', $desde))
+            ->whereNotNull('curso_materia_id')
+            ->with(['curso', 'bloque', 'cursoMateria.materia', 'cursoMateria.cmDocentes' => fn ($q) => $q
+                ->where('vigente_desde', '<=', $fin)
+                ->where(fn ($q) => $q->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>=', $desde))]);
+    }
+
     /**
      * Los orígenes del intercambio ya se retiraron de las clases ocupadas.
      *
@@ -18,9 +31,10 @@ final class DisponibilidadHoraria
      * @param  Collection<int, BloqueHorario>  $bloques
      */
     public function conflictos(array $afectadas, array $destinos, Collection $horarios, Collection $bloques,
-        string $desde, string $fin, ?CambioHorario $actual): array
+        string $desde, string $fin, ?CambioHorario $actual, array &$avisos = []): array
     {
         $conflictos = [];
+        $choques = [];
         $ocupadas = [];
         $reservas = $this->reservas($desde, $fin, $actual);
 
@@ -48,7 +62,7 @@ final class DisponibilidadHoraria
                         ? 'del '.$cambio->fecha_desde->format('d/m/Y').' al '.$cambio->fecha_hasta->format('d/m/Y').' inclusive'
                         : 'desde el '.$cambio->fecha_desde->format('d/m/Y').', sin vencimiento';
                     foreach ([$posicion, $destino] as $clave) {
-                        if (!isset($afectadas[$clave])) {
+                        if (! isset($afectadas[$clave])) {
                             continue;
                         }
                         $franja = $afectadas[$clave];
@@ -61,7 +75,7 @@ final class DisponibilidadHoraria
                 // Hasta incorporar la programación explícita, el firmado reserva el destino.
                 if ($cambio->estado === 'firmado' && $detalle->dia_nuevo && isset($bloques[$detalle->bloque_nuevo_id])) {
                     $modulo = new ModuloHorario($origen, $detalle->dia_nuevo, $bloques[$detalle->bloque_nuevo_id]);
-                    $ocupadas[] = [$modulo, max($desde, $inicio), min($fin, $hasta)];
+                    $ocupadas[] = [$modulo, max($desde, $inicio), min($fin, $hasta), "Reserva #{$cambio->id}"];
                 }
 
                 // La versión previa ya está cerrada, pero recuperará su franja al vencer.
@@ -69,7 +83,7 @@ final class DisponibilidadHoraria
                     && isset($bloques[$origen->bloque_id])) {
                     $retorno = $cambio->fecha_hasta->addDay()->toDateString();
                     $modulo = new ModuloHorario($origen, $origen->dia_semana, $bloques[$origen->bloque_id]);
-                    $ocupadas[] = [$modulo, max($desde, $retorno), $fin];
+                    $ocupadas[] = [$modulo, max($desde, $retorno), $fin, "Restitución #{$cambio->id}"];
                 }
             }
         }
@@ -86,24 +100,49 @@ final class DisponibilidadHoraria
             $inicio = max($desde, $hora->vigente_desde);
             if ($inicio <= $hasta && isset($bloques[$hora->bloque_id])) {
                 $modulo = new ModuloHorario($hora, $hora->dia_semana, $bloques[$hora->bloque_id]);
-                $ocupadas[] = [$modulo, $inicio, $hasta];
+                $ocupadas[] = [$modulo, $inicio, $hasta, 'Clase'];
             }
         }
 
         foreach ($destinos as $nuevo) {
-            foreach ($ocupadas as [$otro, $inicio, $hasta]) {
+            foreach ($ocupadas as [$otro, $inicio, $hasta, $tipo]) {
                 if ($nuevo->coincide($otro)) {
-                    $this->comparar($nuevo, $otro, $inicio, $hasta, $conflictos);
+                    $this->comparar($nuevo, $otro, $inicio, $hasta, $conflictos, $choques, $tipo);
                 }
             }
             // Detectar también colisiones entre dos destinos del mismo trámite.
-            $ocupadas[] = [$nuevo, $desde, $fin];
+            $ocupadas[] = [$nuevo, $desde, $fin, 'Propuesta'];
+        }
+
+        if ($choques && ! Gate::allows('teachers.view')) {
+            $conflictos['docente'][] = 'Hay una superposición docente en el horario solicitado.';
+        } else {
+            foreach ($choques as $grupo) {
+                $ultimo = null;
+                ksort($grupo);
+                foreach ($grupo as $fila) {
+                    if ($ultimo !== null && $avisos[$ultimo]['fin'] >= $fila['inicio']) {
+                        $avisos[$ultimo]['fin'] = max($avisos[$ultimo]['fin'], $fila['fin']);
+                    } else {
+                        $avisos[] = $fila;
+                        $ultimo = array_key_last($avisos);
+                    }
+                }
+            }
+            foreach ($avisos as $indice => $a) {
+                $dia = TurnoHelper::designacionDia($a['dia']);
+                $periodo = 'desde el '.date('d/m/Y', strtotime($a['desde']));
+                if ($a['hasta'] !== '9999-12-31') {
+                    $periodo .= ' hasta el '.date('d/m/Y', strtotime($a['hasta']));
+                }
+                $conflictos['docente'][] = $avisos[$indice]['mensaje'] = "{$a['nombre']} · {$dia} {$a['inicio']}–{$a['fin']} · {$a['materia']} en {$a['curso']} ({$a['turno']}). {$a['tipo']} {$periodo}.";
+            }
         }
 
         return $conflictos;
     }
 
-    private function reservas(string $desde, string $fin, ?CambioHorario $actual): Collection
+    public function reservas(string $desde, string $fin, ?CambioHorario $actual): Collection
     {
         return CambioHorario::query()
             ->when($actual, fn ($q) => $q->whereKeyNot($actual->id))
@@ -113,11 +152,11 @@ final class DisponibilidadHoraria
                 ->orWhere(fn ($q) => $q->where('estado', 'firmado')
                     ->where(fn ($q) => $q->whereNull('fecha_hasta')->orWhereDate('fecha_hasta', '>=', $desde)))
                 ->orWhere(fn ($q) => $q->where('estado', 'activo')->where('duracion', 'temporal')))
-            ->with(['detalles.horarioBase.cursoMateria.cmDocentes', 'detalles.horarioBase.curso'])
+            ->with(['detalles.horarioBase.cursoMateria.cmDocentes', 'detalles.horarioBase.cursoMateria.materia', 'detalles.horarioBase.curso'])
             ->get()->keyBy('id');
     }
 
-    private function comparar(ModuloHorario $nuevo, ModuloHorario $otro, string $desde, string $fin, array &$conflictos): void
+    private function comparar(ModuloHorario $nuevo, ModuloHorario $otro, string $desde, string $fin, array &$conflictos, array &$choques, string $tipo): void
     {
         $a = $nuevo->origen;
         $b = $otro->origen;
@@ -138,7 +177,14 @@ final class DisponibilidadHoraria
                 $inicio = max($desde, $uno->vigente_desde->toDateString(), $dos->vigente_desde->toDateString());
                 $hasta = min($fin, $uno->vigente_hasta?->toDateString() ?? $fin, $dos->vigente_hasta?->toDateString() ?? $fin);
                 if ($inicio <= $hasta) {
-                    $conflictos['docente'][] = "Docente #{$uno->docente_id} ocupado el {$cuando}.";
+                    $clave = implode('|', [$uno->docente_id, $b->curso_materia_id, $otro->dia, $otro->bloque->turno, $inicio, $hasta, $tipo]);
+                    $choques[$clave][$otro->inicio.'-'.$otro->fin] = [
+                        'docente' => $uno->docente_id, 'nombre' => $uno->docente->nombre_completo,
+                        'materia' => $b->cursoMateria->materia->nombre, 'curso' => $b->curso->anio.'° '.$b->curso->division,
+                        'turno' => TurnoHelper::designacionTurno($otro->bloque->turno),
+                        'dia' => $otro->dia, 'inicio' => substr($otro->inicio, 0, 5), 'fin' => substr($otro->fin, 0, 5),
+                        'desde' => $inicio, 'hasta' => $hasta, 'tipo' => $tipo,
+                    ];
                 }
             }
         }

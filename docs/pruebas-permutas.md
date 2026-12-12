@@ -4,7 +4,7 @@
 
 ## Cobertura de la etapa 1.2
 
-[ActaPermutaTest](../tests/Feature/ActaPermutaTest.php) prueba la captura, los conflictos, la autorización, la firma, la anulación, el frizado y las reservas. P34 se ensayó en MariaDB descartable con cinco módulos preexistentes. Las comprobaciones de activación efectiva quedan para 1.3.
+[ActaPermutaTest](../tests/Feature/ActaPermutaTest.php) prueba la captura, los conflictos, la autorización, la firma, la anulación, el frizado y las reservas. P34 se ensayó en MariaDB descartable con cinco módulos preexistentes. Las comprobaciones de activación efectiva quedan para 1.3.3.
 
 ## Diagnóstico original en d43eefa
 
@@ -97,3 +97,20 @@ Vigencia propuesta del lunes 04/05/2026 al domingo 17/05/2026 inclusive. Compara
 **Avisos.** Para P23, tarjeta «Próximos vencimientos» en el dashboard junto a cambios pendientes. Filtrar por institución activa y permiso de consulta, ordenar por vencimiento y mostrar fecha, días restantes, curso y enlace al trámite. El aviso no ejecuta el cierre. El panel solo informa a quienes ingresan.
 
 **Etapa 1.1.** Se automatizó el cálculo de P01–P06, P18 y P22 con [datos sintéticos](../tests/Feature/SimuladorCambioHorarioTest.php). Quedan para etapas posteriores el formulario, las actas, la persistencia y las pruebas de concurrencia.
+
+<a id="ocupacion-docente"></a>
+## 1.3.2 · Permutas asimétricas y ocupación docente
+
+Cobertura en [ActaPermutaTest](../tests/Feature/ActaPermutaTest.php) y [SimuladorCambioHorarioTest](../tests/Feature/SimuladorCambioHorarioTest.php), con recorridos complementarios en Chromium. Usar datos sintéticos. En todos los casos comprobar que consultar o cerrar la grilla conserva el trámite y las versiones de horario.
+
+| Caso | Escenario | Resultado esperado |
+|---|---|---|
+| P02a | En un curso con martes 07:10 libre y dos clases de 07:50 a 09:10, intercambiar con tres módulos del miércoles de 07:10 a 09:10. Ambos docentes disponibles | Desde las dos columnas, elegir el hueco inicial y armar los cinco movimientos sin recurrir a «Mover un módulo por separado». La vista previa muestra seis celdas, el nuevo hueco del miércoles y las cargas intactas |
+| P02b | Repetir con hueco al final y con participantes invertidos. Luego sustituir el hueco por un recreo, una clase ajena o una reserva | Admitir el hueco final en cualquiera de las columnas. Impedir usar como libre un bloque inhabilitado, ocupado o reservado |
+| P02c | Elegir primero el hueco adicional y después los pares. Repetir en orden inverso. Intentar seleccionar dos huecos, reutilizar un destino y quitar el adicional | Ambos órdenes producen la misma grilla. Se impiden combinaciones inválidas. Quitar el adicional libera su destino y descarta la vista previa |
+| P04a | Dos cursos intercambian franjas. El módulo adicional está libre en el curso opuesto y ocupado en el curso de la clase que se mueve. Invertir la disponibilidad | Se decide por el curso que conserva la clase. La interfaz lo identifica. Comprobar también cada movimiento recíproco en su propio curso |
+| P05a | Intercambiar tres módulos del miércoles por dos del martes y un hueco inicial en el curso. El docente ya dicta otra materia en otra división el martes de 07:10 a 09:10 | El hueco sigue visible como libre en el curso. Un aviso identifica al docente, materia, curso, división, turno y franja completa. Se resaltan los tres módulos y se impide continuar |
+| P05b | Repetir con recreo intermedio, distinta materia o vigencias diferentes. Probar también una coincidencia parcial con otro identificador de bloque | Separar avisos cuando cambia la clase, la vigencia o hay una interrupción. Detectar el solapamiento horario real |
+| P05c | Consultar desde la simulación y desde Docentes. Cambiar la fecha al día siguiente del fin de una suplencia | Para igual fecha coinciden ambas vistas. Al cambiar la fecha se respeta la nueva asignación. Al volver se conservan los datos del formulario |
+| P05d | Intentar abrir la grilla sin `teachers.view` o con un docente de otra institución, incluso invocando la acción directamente | Denegar el acceso sin revelar ocupaciones ajenas. El conflicto continúa bloqueando la permuta |
+| P05e | Después de simular, otra sesión reserva el destino durante parte del período. Repetir entre guardado y autorización. Cambiar las fechas para eliminar el solapamiento | Se rechaza la transición con la información permitida y se conserva la propuesta. Al cambiar fechas se limpia el aviso anterior y se vuelve a comprobar sin contar el propio borrador |

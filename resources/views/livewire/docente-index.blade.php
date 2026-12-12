@@ -54,6 +54,9 @@ new class extends Component
 ?>
 
 <div>
+    @can('teachers.view')
+        <livewire:horario-docente />
+    @endcan
     {{-- HEADER --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">Docentes</h3>
@@ -116,6 +119,10 @@ new class extends Component
 
                     <td class="text-center">
                         <div class="btn-group" role="group" aria-label="">
+                            @can('teachers.view')
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                    x-on:click="$dispatch('consultar-docente', { docente: {{ $docente->id }} })">Horario</button>
+                            @endcan
                             {{-- Indicador de activo/inactivo --}}
                             @can('teachers.activate')
                                 <button type="button" wire:click="cambiarEstado({{ $docente->id }})" class="btn btn-sm btn-outline-{{ $docente->activo ? 'secondary' : 'info' }}">

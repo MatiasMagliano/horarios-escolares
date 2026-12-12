@@ -5,7 +5,7 @@ namespace App\Livewire\Concerns;
 use App\Models\BloqueHorario;
 use App\Models\Curso;
 use App\Models\CursoMateria;
-use App\Models\HorarioBase;
+use App\Support\Horarios\HuecosPermuta;
 use App\Support\Horarios\SimuladorCambioHorario;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -13,44 +13,80 @@ use Livewire\Attributes\Locked;
 
 trait SimulaMovimientos
 {
-    public ?int $moduloA = null;
-    public ?int $moduloB = null;
+    public $moduloA = null;
+
+    public $moduloB = null;
+
+    #[Locked]
+    public array $avisosDocentes = [];
+
+    public function getLadosProperty()
+    {
+        return collect(['moduloA' => $this->docente_id, 'moduloB' => $this->segundoDocenteId])
+            ->map(fn ($id) => $this->horariosBaseCambio->filter(fn ($h) => $h->docenteVigente?->id == $id)->keyBy('id'));
+    }
+
+    public function getHuecosProperty(): array
+    {
+        $desde = $this->fecha_desde ?: today()->toDateString();
+        $fin = $this->duracion === 'temporal' ? ($this->fecha_hasta ?: $desde) : '9999-12-31';
+        if (! validator(compact('desde', 'fin'), ['desde' => 'date_format:Y-m-d', 'fin' => 'date_format:Y-m-d|after_or_equal:desde'])->passes()) {
+            return ['moduloA' => [], 'moduloB' => []];
+        }
+
+        return app(HuecosPermuta::class)->buscar($this->lados, $this->institucion, $desde, $fin, $this->cambio, $this->detallesCambio);
+    }
 
     public function intercambiarModulos(): void
     {
         Gate::authorize($this->cambio ? 'schedule_changes.update' : 'schedule_changes.create');
         $this->resetValidation();
-        $horas = $this->horariosBaseCambio->keyBy('id');
-        $a = $horas->get($this->moduloA);
-        $b = $horas->get($this->moduloB);
-        $usados = array_column($this->detallesCambio, 'horario_base_id');
-
-        if ($this->tipo_cambio !== 'permuta' || !$a || !$b
-            || $a->docenteVigente?->id !== (int) $this->docente_id
-            || $b->docenteVigente?->id !== $this->segundoDocenteId
-            || $a->curso_materia_id === $b->curso_materia_id
-            || in_array($a->id, $usados) || in_array($b->id, $usados)) {
+        if ($this->tipo_cambio !== 'permuta' || count($this->participantes()) !== 2
+            || ! is_scalar($this->moduloA) || ! is_scalar($this->moduloB)) {
             $this->addError('detalle', 'Elegí un módulo disponible de cada docente.');
+
             return;
         }
 
-        if ($a->dia_semana === $b->dia_semana && $a->bloque_id === $b->bloque_id) {
-            $this->addError('detalle', 'Ambos módulos ya ocupan el mismo día y bloque.');
+        $a = $this->lados['moduloA']->get($this->moduloA);
+        $b = $this->lados['moduloB']->get($this->moduloB);
+        $movimientos = [];
+        if ($a && $b) {
+            $movimientos = [[$a, $b->dia_semana, $b->bloque], [$b, $a->dia_semana, $a->bloque]];
+        } elseif ($a || $b) {
+            $campo = $a ? 'moduloB' : 'moduloA';
+            $hueco = $this->huecos[$campo][$this->$campo] ?? null;
+            if ($hueco && ! $hueco['estado'] && $hueco['curso']->id === ($a ?? $b)->curso_id) {
+                $movimientos[] = [$a ?? $b, $hueco['dia'], $hueco['bloque']];
+            }
+        }
+        if (! $movimientos) {
+            $this->addError('detalle', 'Elegí dos clases o una clase y un hueco disponible.');
+
             return;
         }
 
-        foreach ([[$a, $b], [$b, $a]] as [$origen, $destino]) {
-            $this->detallesCambio[] = $this->normalizarDetalleCambio([
-                'horario_base_id' => $origen->id,
-                'dia_nuevo' => $destino->dia_semana,
-                'bloque_nuevo_id' => $destino->bloque_id,
+        $nuevos = [];
+        foreach ($movimientos as [$origen, $dia, $bloque]) {
+            if (in_array($origen->id, array_column($this->detallesCambio, 'horario_base_id'))
+                || ($origen->dia_semana == $dia && $origen->bloque_id == $bloque->id)
+                || collect($this->detallesCambio)->contains(fn ($d) => $d['curso_id'] == $origen->curso_id
+                    && $d['dia_nuevo'] == $dia && $d['bloque_nuevo_id'] == $bloque->id)) {
+                $this->addError('detalle', 'El módulo ya está seleccionado o el movimiento no cambia el horario.');
+
+                return;
+            }
+            $nuevos[] = $this->normalizarDetalleCambio([
+                'horario_base_id' => $origen->id, 'dia_nuevo' => $dia, 'bloque_nuevo_id' => $bloque->id,
             ], $origen);
         }
+        array_push($this->detallesCambio, ...$nuevos);
         $this->resetDetalleCambioForm();
         $this->invalidarActaPorDetalle();
     }
 
     public ?int $segundoDocenteId = null;
+
     public ?int $segundaAsignacionId = null;
 
     #[Locked]
@@ -58,7 +94,7 @@ trait SimulaMovimientos
 
     public function getSegundasAsignacionesProperty()
     {
-        if ($this->tipo_cambio !== 'permuta' || !$this->segundoDocenteId) {
+        if ($this->tipo_cambio !== 'permuta' || ! $this->segundoDocenteId) {
             return collect();
         }
 
@@ -101,6 +137,7 @@ trait SimulaMovimientos
 
     public function previsualizar(): void
     {
+        $this->avisosDocentes = [];
         $this->vistaPrevia = [];
         $this->resetValidation();
         Gate::authorize($this->cambio ? 'schedule_changes.update' : 'schedule_changes.create');
@@ -113,7 +150,7 @@ trait SimulaMovimientos
         $horas = $this->horariosBaseCambioQuery()->get()->keyBy('id');
         foreach ($this->detallesCambio as $detalle) {
             $hora = $horas->get($detalle['horario_base_id']);
-            if (!$hora?->cmDocenteVigente || $hora->cmDocenteVigente->id !== $detalle['cm_docente_id']
+            if (! $hora?->cmDocenteVigente || $hora->cmDocenteVigente->id !== $detalle['cm_docente_id']
                 || $hora->cmDocenteVigente->vigente_desde->toDateString() > $this->fecha_desde) {
                 throw ValidationException::withMessages(['detalle' => 'Cambió una asignación o no está vigente al inicio. Volvé a seleccionar los módulos.']);
             }
@@ -124,6 +161,7 @@ trait SimulaMovimientos
             $this->duracion === 'temporal' ? $this->fecha_hasta : null, $this->cambio
         );
         if ($resultado['conflictos']) {
+            $this->avisosDocentes = $resultado['avisos'] ?? [];
             throw ValidationException::withMessages(['simulacion' => collect($resultado['conflictos'])->flatten()->unique()->values()->all()]);
         }
 
@@ -132,10 +170,11 @@ trait SimulaMovimientos
         $cursos = Curso::findMany($celdas->pluck('curso_id'))->keyBy('id');
         $bloques = BloqueHorario::findMany($celdas->pluck('bloque_id'))->keyBy('id');
         $nombre = static function ($id) use ($materias) {
-            if (!$id) {
+            if (! $id) {
                 return 'Libre';
             }
             $cm = $materias->get($id);
+
             return $cm->materia->nombre.' · '.$cm->cmDocenteVigente->docente->nombre_completo;
         };
         $this->vistaPrevia = $celdas->map(fn ($celda) => [
