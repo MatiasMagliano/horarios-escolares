@@ -2,7 +2,7 @@
     <div class="d-flex flex-column flex-lg-row gap-3 justify-content-between align-items-lg-center mb-3">
         <div>
             <h3 class="mb-1">Presets de roles</h3>
-            <p class="text-muted mb-0">Definí la plantilla de permisos que se puede aplicar a cada rol.</p>
+            <p class="text-muted mb-0">La plantilla se usa al crear un rol en una escuela. Los roles existentes conservan sus permisos.</p>
         </div>
 
         <div class="d-flex flex-column flex-sm-row gap-2">
@@ -40,7 +40,7 @@
                     Restaurar predeterminado
                 </button>
                 <button type="button" wire:click="guardar" class="btn btn-primary btn-sm">
-                    Guardar y aplicar
+                    Guardar preset
                 </button>
                 <button type="button"
                     wire:click="eliminar"

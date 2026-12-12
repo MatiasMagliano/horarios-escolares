@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Institucion;
 use App\Support\Permissions\PermissionCatalog;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -15,22 +14,15 @@ class RoleSeeder extends Seeder
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    public function run(bool $cleanObsoletePermissions = false): void
     {
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        // Crear cada rol junto con sus permisos iniciales.
+        $this->callWith(PermissionSeeder::class, compact('cleanObsoletePermissions'));
 
         $instituciones = Institucion::query()->pluck('id');
         $teamKey = config('permission.column_names.team_foreign_key');
 
         foreach ($instituciones as $institucionId) {
-            foreach (PermissionCatalog::ROLES as $roleName) {
-                Role::query()->firstOrCreate([
-                    'name' => $roleName,
-                    'guard_name' => 'web',
-                    $teamKey => $institucionId,
-                ]);
-            }
-
             $obsoleteRoles = Role::query()
                 ->where($teamKey, $institucionId)
                 ->whereNotIn('name', PermissionCatalog::ROLES)

@@ -36,9 +36,6 @@
             </div>
 
             <div class="d-flex gap-2">
-                <button type="button" wire:click="aplicarPreset" class="btn btn-outline-secondary btn-sm">
-                    Aplicar preset
-                </button>
                 <button type="button" wire:click="guardar" class="btn btn-primary btn-sm">
                     Guardar permisos
                 </button>

@@ -4,7 +4,7 @@ namespace App\Livewire;
 
 use Livewire\Component;
 use App\Support\Dashboard\CursoAsignacionDetector;
-use Illuminate\Support\Facades\Cache;
+use App\Support\Dashboard\DashboardCache;
 
 class DashboardCursosAsignacion extends Component
 {
@@ -18,7 +18,7 @@ class DashboardCursosAsignacion extends Component
 
     public function cargarEstadisticas()
     {
-        $datos = Cache::remember('dashboard.cursos_asignacion', now()->addMinutes(15), function () {
+        $datos = DashboardCache::remember(DashboardCache::CURSOS, function () {
             $detector = new CursoAsignacionDetector();
             
             // Obtener todos los datos de cursos en una sola consulta

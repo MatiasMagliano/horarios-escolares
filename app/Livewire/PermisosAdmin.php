@@ -64,21 +64,13 @@ class PermisosAdmin extends Component
             ->where(config('permission.column_names.team_foreign_key'), $this->institucionId)
             ->first();
 
-        $permissions = $role?->permissions()->pluck('name')->all() ?? [];
-
-        foreach ($permissions as $permission) {
-            [$module, $action] = explode('.', $permission, 2);
-            $this->checked[$module][$action] = true;
-        }
+        $permissions = $role
+            ? $role->permissions()->pluck('name')->all()
+            : RolePermissionPresetResolver::permissionsForRole($this->roleName);
 
         app(PermissionRegistrar::class)->setPermissionsTeamId(null);
-    }
 
-    public function aplicarPreset(): void
-    {
-        $this->checked = [];
-
-        foreach (RolePermissionPresetResolver::permissionsForRole($this->roleName) as $permission) {
+        foreach ($permissions as $permission) {
             [$module, $action] = explode('.', $permission, 2);
             $this->checked[$module][$action] = true;
         }

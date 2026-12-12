@@ -14,10 +14,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(InstitucionSeeder::class);
+        $this->callWith(RoleSeeder::class, ['cleanObsoletePermissions' => true]);
         $this->call([
-            InstitucionSeeder::class,
-            RoleSeeder::class,
-            PermissionSeeder::class,
             UserSeeder::class,
             EscuelaDemoSeeder::class,
         ]);

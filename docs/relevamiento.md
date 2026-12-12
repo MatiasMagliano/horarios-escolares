@@ -65,9 +65,9 @@ flowchart TD
 
 El registro público está cerrado. Hay ingreso, recuperación y confirmación de contraseña, verificación de correo y perfil. El perfil requiere institución activa. El selector activa automáticamente una única escuela disponible y redirige al panel. Probar el caso sin instituciones y el de un rol sin permiso de panel.
 
-`UsuariosAdmin` separa datos personales y accesos. Al guardar accesos reconstruye los roles por institución. Un rol recién creado recibe el preset personalizado o el predeterminado. `PermisosAdmin` edita un rol de una institución. `PermisosPresetsAdmin` guarda o elimina la plantilla y sincroniza todos los roles web del mismo nombre. Esto contradice la regla confirmada. El preset global debe inicializar solo roles nuevos. Guardarlo, modificarlo o eliminarlo debe conservar los permisos existentes. Asignar otro usuario a un rol existente tampoco debe reinicializarlo.
+**Actualización de etapa 0.** `UsuariosAdmin` inicializa los roles nuevos con el preset o los valores del catálogo. `PermisosAdmin` precarga la plantilla solo si el rol aún no existe. Los roles existentes muestran sus permisos institucionales, incluso si están vacíos. La edición manual sigue disponible. Guardar o eliminar un preset global ya no sincroniza roles existentes.
 
-Revisar conjuntamente `UsuariosAdmin::sincronizarRoles` (ya distingue roles recién creados), `PermisosPresetsAdmin::sincronizarRolesExistentes`, el botón de aplicación en `PermisosAdmin` y `PermissionSeeder`, que sincroniza permisos del catálogo incluso para roles existentes.
+`RoleSeeder` delega en `PermissionSeeder` la creación y asignación inicial en una transacción. Reejecutar el sembrado conserva los permisos vigentes de roles existentes. La limpieza de entradas obsoletas del catálogo sigue siendo una operación distinta.
 
 | Perfil | Alcance predeterminado relevante |
 |---|---|
@@ -157,11 +157,11 @@ Queda definir cómo se comprueban ambas firmas en el documento adjunto y si el i
 
 | Orden | Evidencia | Criterio de cierre |
 |---|---|---|
-| 1 | [Cursos](../app/Livewire/DashboardCursosAsignacion.php) y [superposiciones](../app/Livewire/DashboardSuperposicionesDocentes.php) usan claves globales por 15 minutos. Reproducido en cursos. El panel de cambios ya incluye institución | Alternar A → B → A sin vaciar caché. Totales, pendientes y alertas corresponden a cada escuela y se actualizan después de editar |
+| 1 | [Cursos](../app/Livewire/DashboardCursosAsignacion.php) y [superposiciones](../app/Livewire/DashboardSuperposicionesDocentes.php) usaban claves globales. Corregido en etapa 0 con claves por institución e invalidación tras confirmar cambios de modelos | Alternar A → B → A sin vaciar caché. Totales, pendientes y alertas corresponden a cada escuela y se actualizan después de editar |
 | 2 | Activación comprobada sin efecto en la grilla. El método aislado `horarioEfectivo()` llama a `cambioActivoEnFecha()`, sin implementación localizada, y usa nombres distintos de las columnas del detalle | Verificar ambas partes de la permuta, las versiones históricas y la grilla vigente en pantalla y PDF |
 | 3 | En SQLite, `DatabaseSeeder → EscuelaDemoSeeder → HorariosSeeder → BaseCursoSeeder::seedMaterias` se detuvo en línea 78 al buscar docente por nombre e institución | Comparar nombres y reglas de cotejo en ambos motores. Repetir carga en bases descartables y validar horas de los doce cursos convocados |
 | 4 | La migración de anulación amplía el enum únicamente para el controlador mysql | Probar anulación en MariaDB y SQLite y documentar o resolver la diferencia |
-| 5 | El guardado de presets sincroniza roles ya configurados en todas las escuelas | Conservar los dos roles personalizados al guardar y eliminar un preset. Solo un rol nuevo recibe la plantilla vigente |
+| 5 | El guardado de presets sobrescribía roles existentes. Corregido en etapa 0 | Conservar los dos roles personalizados al guardar y eliminar un preset. Solo un rol nuevo recibe la plantilla vigente |
 | 6 | Cerrar una versión y crear la siguiente en `guardarCelda` son operaciones separadas. También se guarda la cabecera antes de persistir detalles | Ante un fallo intermedio conservar la versión válida y evitar trámites a medio guardar |
 | 7 | `DocumentoCambio` y la relación `documento()` carecen de tabla correspondiente en el esquema observado. `CambioHorarioDetalle` tiene componente propio además del flujo integrado | Confirmar referencias y decidir si conservar, integrar o retirar. Evitar crear tablas por inferencia |
 
@@ -169,7 +169,7 @@ Queda definir cómo se comprueban ambas firmas en el documento adjunto y si el i
 
 Usar una base de pruebas aislada y caché en memoria. Mantener las pruebas de negocio independientes del sembrado masivo.
 
-1. **Panel y acceso.** Preparar un usuario preceptor en A y administrador en B. Crear 18 cursos en A y uno en B. Cargar el panel en A y luego B conservando la caché. Comparar `DashboardCursosAsignacion::cargarEstadisticas()` con `Curso::count()`. Se obtuvo 18/18 y 18/1. En ambos contextos el PDF propio dio 200, el ajeno 404 y la administración global 403. El permiso de edición cambió de denegado a permitido.
+1. **Panel y acceso.** Preparar un usuario preceptor en A y administrador en B. Crear 18 cursos en A y uno en B. Cargar el panel en A y luego B conservando la caché. Comparar `DashboardCursosAsignacion::cargarEstadisticas()` con `Curso::count()`. Antes de la etapa 0 se obtuvo 18/18 y 18/1. En ambos contextos el PDF propio dio 200, el ajeno 404 y la administración global 403. El permiso de edición cambió de denegado a permitido.
 2. **Efectividad.** Crear una clase vigente el lunes y un cambio permanente desde hoy con detalle al martes en el mismo bloque. Guardar la salida de `HorarioCursoGridBuilder::build()`. Autorizar, firmar desde el modelo y activar con un usuario habilitado. Comparar la salida y releer los registros. Se obtuvo estado activo, detalle aplicado en 0, base en lunes y grilla idéntica. El modelo también permitió finalizar ese cambio permanente. Ambos resultados contradicen las reglas acordadas.
 3. **Cobertura pendiente.** Repetir con carga real de un archivo ficticio, cambios temporales, permutas, dos usuarios simultáneos y un período sin fecha final. Probar desde navegador la selección de institución, edición de celdas, Trix y descarga. Verificar encabezados, márgenes, saltos de página y cursos filtrados.
 

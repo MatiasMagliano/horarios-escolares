@@ -4,13 +4,13 @@ namespace App\Livewire;
 
 use App\Support\Dashboard\DocenteSuperposicionDetector;
 use Livewire\Component;
-use Illuminate\Support\Facades\Cache;
+use App\Support\Dashboard\DashboardCache;
 
 class DashboardSuperposicionesDocentes extends Component
 {
     public function render()
     {
-        $conflictos = Cache::remember('dashboard.superposiciones', now()->addMinutes(15), function () {
+        $conflictos = DashboardCache::remember(DashboardCache::SUPERPOSICIONES, function () {
             return app(DocenteSuperposicionDetector::class)->detect();
         });
 

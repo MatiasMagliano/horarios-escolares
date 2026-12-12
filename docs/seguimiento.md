@@ -12,9 +12,9 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 
 - [x] Ejecutar la suite con SQLite temporal y relevar el generador de grillas y su historial.
 - [x] Contrastar permisos y PDF de curso en dos instituciones. Reproducir la activación de un cambio.
-- [ ] Corregir la caché de cursos y superposiciones por institución. Cubrir A → B → A con pruebas.
+- [x] 11/12/2026 · Etapa 0 · Corregir la caché de cursos y superposiciones por institución. Cubrir A → B → A con pruebas.
 - [ ] Aplicar cambios con historial SCD2 y completar las permutas según los casos del [relevamiento](relevamiento.md#6-reglas-de-permuta-confirmadas).
-- [ ] Limitar presets a roles nuevos y comprobar que se preserven personalizaciones.
+- [x] 11/12/2026 · Etapa 0 · Limitar presets a roles nuevos y comprobar que se preserven personalizaciones.
 - [ ] Diseñar e implementar alumnos por curso e institución.
 - [ ] Definir e implementar acceso por DNI e inscripción pública a exámenes.
 - [ ] Revisar el sembrado de docentes y la anulación en SQLite y MariaDB descartable.
@@ -53,3 +53,9 @@ Se registraron los tres entregables, los presets para roles nuevos y el origen r
 ### 11/12/2026 · Continuidad entre pedidos
 
 Verificado el commit `058346e` con las cuatro guías y los tres documentos. El árbol estaba limpio. Matías pidió conservar los pedidos aunque cambie el tema. Se actualizó el método de seguimiento y se revisó el diff. La corrección de caché sigue propuesta, sin cambios de código. Para retomarla, reproducir A → B → A con datos sintéticos en las dos tarjetas del panel.
+
+### 11/12/2026 · Etapa 0 sobre 2c231fe
+
+Codex reprodujo la mezcla de cursos y la sobrescritura de permisos. Se aislaron las dos tarjetas por escuela y se agregó invalidación al confirmar escrituras de los modelos relacionados. Los presets inicializan roles nuevos. La edición manual por escuela sigue disponible. Se adaptaron los seeders de roles y permisos.
+
+Pasaron 31 pruebas con 98 aserciones en SQLite en memoria, incluidas [tarjetas](../tests/Feature/InstitutionDashboardTest.php) y [presets](../tests/Feature/RolePresetsTest.php). Vite compiló. Chromium con servidor PHP y SQLite temporal verificó ingreso, guardado y eliminación de preset y guardado institucional. Sin cambios en MariaDB. Pendiente validar el despliegue Apache con datos sintéticos. Próximo paso propuesto, definir pruebas de permutas y vigencia SCD2.

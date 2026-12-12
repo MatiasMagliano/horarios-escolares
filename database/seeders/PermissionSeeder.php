@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Institucion;
 use App\Support\Permissions\PermissionCatalog;
+use App\Support\Permissions\RolePermissionPresetResolver;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class PermissionSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    public function run(): void
+    public function run(bool $cleanObsoletePermissions = true): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -28,36 +29,43 @@ class PermissionSeeder extends Seeder
             ]);
         }
 
-        $this->deleteObsoletePermissions($permissions);
-
-        $rolePermissionMap = PermissionCatalog::rolePermissions();
+        if ($cleanObsoletePermissions) {
+            $this->deleteObsoletePermissions($permissions);
+        }
 
         $institucionIds = Institucion::query()->pluck('id');
         $teamKey = config('permission.column_names.team_foreign_key');
 
-        foreach ($institucionIds as $institucionId) {
-            foreach (PermissionCatalog::ROLES as $roleName) {
-                $role = Role::query()->firstOrCreate([
-                    'name' => $roleName,
-                    'guard_name' => 'web',
-                    $teamKey => $institucionId,
-                ]);
+        $registrar = app(PermissionRegistrar::class);
+        $previousTeam = $registrar->getPermissionsTeamId();
 
-                if (! array_key_exists($role->name, $rolePermissionMap)) {
-                    continue;
+        try {
+            DB::transaction(function () use ($institucionIds, $teamKey, $registrar) {
+                foreach ($institucionIds as $institucionId) {
+                    foreach (PermissionCatalog::ROLES as $roleName) {
+                        $role = Role::query()->firstOrCreate([
+                            'name' => $roleName,
+                            'guard_name' => 'web',
+                            $teamKey => $institucionId,
+                        ]);
+
+                        if (! $role->wasRecentlyCreated) {
+                            continue;
+                        }
+
+                        $registrar->setPermissionsTeamId($institucionId);
+                        $role->syncPermissions(RolePermissionPresetResolver::permissionsForRole($roleName));
+                    }
                 }
-
-                app(PermissionRegistrar::class)->setPermissionsTeamId($institucionId);
-                $role->syncPermissions($rolePermissionMap[$role->name]);
-            }
+            });
+        } finally {
+            $registrar->setPermissionsTeamId($previousTeam);
+            $registrar->forgetCachedPermissions();
         }
-
-        app(PermissionRegistrar::class)->setPermissionsTeamId(null);
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     /**
-     * @param array<int, string> $currentPermissions
+     * @param  array<int, string>  $currentPermissions
      */
     private function deleteObsoletePermissions(array $currentPermissions): void
     {
