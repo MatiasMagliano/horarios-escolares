@@ -19,28 +19,7 @@ final class HuecosPermuta
         }
         $cursos = $lados->map(fn ($horas) => $horas->first()->curso_id)->values();
         $bloques = BloqueHorario::all()->keyBy('id');
-        $ocupadas = [];
-        foreach ($this->disponibilidad->horarios($desde, $fin)->whereIn('curso_id', $cursos)->get() as $h) {
-            $ocupadas[$h->curso_id][$h->dia_semana][] = [$h->bloque, 'Ocupado'];
-        }
-        foreach ($this->disponibilidad->reservas($desde, $fin, $actual) as $reserva) {
-            if ($reserva->fecha_hasta && $reserva->fecha_hasta->toDateString() < $desde) {
-                continue;
-            }
-            foreach ($reserva->detalles as $d) {
-                if ($h = $d->horarioBase) {
-                    $ocupadas[$h->curso_id][$h->dia_semana][] = [$bloques[$h->bloque_id], 'Reservado'];
-                    $ocupadas[$h->curso_id][$d->dia_nuevo][] = [$bloques[$d->bloque_nuevo_id], 'Reservado'];
-                }
-            }
-        }
-        $origenes = $lados->collapse()->keyBy('id');
-        foreach ($detalles as $d) {
-            $h = $origenes->get($d['horario_base_id']);
-            if ($h) {
-                $ocupadas[$h->curso_id][$d['dia_nuevo']][] = [$bloques[$d['bloque_nuevo_id']], 'Seleccionado'];
-            }
-        }
+        $ocupadas = $this->disponibilidad->ocupacionCursos($cursos, $bloques, $desde, $fin, $actual, $detalles);
 
         foreach ($lados as $campo => $horas) {
             // El módulo que se mueve conserva el curso de la columna opuesta.

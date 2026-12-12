@@ -22,6 +22,30 @@ final class DisponibilidadHoraria
                 ->where(fn ($q) => $q->whereNull('vigente_hasta')->orWhere('vigente_hasta', '>=', $desde))]);
     }
 
+    public function ocupacionCursos(Collection $cursos, Collection $bloques, string $desde, string $fin, ?CambioHorario $actual, array $detalles, array $liberadas = []): array
+    {
+        $ocupadas = [];
+        foreach ($this->horarios($desde, $fin)->whereIn('curso_id', $cursos)->whereNotIn('id', $liberadas)->get() as $h) {
+            $ocupadas[$h->curso_id][$h->dia_semana][] = [$h->bloque, 'Ocupado'];
+        }
+        foreach ($this->reservas($desde, $fin, $actual) as $reserva) {
+            if ($reserva->fecha_hasta && $reserva->fecha_hasta->toDateString() < $desde) {
+                continue;
+            }
+            foreach ($reserva->detalles as $d) {
+                if ($h = $d->horarioBase) {
+                    $ocupadas[$h->curso_id][$h->dia_semana][] = [$bloques[$h->bloque_id], 'Reservado'];
+                    $ocupadas[$h->curso_id][$d->dia_nuevo][] = [$bloques[$d->bloque_nuevo_id], 'Reservado'];
+                }
+            }
+        }
+        foreach ($detalles as $d) {
+            $ocupadas[$d['curso_id']][$d['dia_nuevo']][] = [$bloques[$d['bloque_nuevo_id']], 'Seleccionado'];
+        }
+
+        return $ocupadas;
+    }
+
     /**
      * Los orígenes del intercambio ya se retiraron de las clases ocupadas.
      *

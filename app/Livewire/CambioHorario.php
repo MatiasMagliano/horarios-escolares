@@ -217,7 +217,7 @@ class CambioHorario extends Component
     {
         $teniaActa = (bool) $this->acta || $this->acta_finalizada || (bool) $this->cambio?->acta;
 
-        unset($this->huecos);
+        unset($this->huecos, $this->estadosDestino);
         $this->avisosDocentes = [];
         $this->vistaPrevia = [];
         $this->resetValidation();
@@ -257,6 +257,12 @@ class CambioHorario extends Component
             return;
         }
 
+        if ($this->tipo_cambio === 'cambio' && (!array_key_exists($this->nuevo_bloque_id, $this->estadosDestino)
+            || $this->estadosDestino[$this->nuevo_bloque_id] !== null)) {
+            $this->addError('nuevo_bloque_id', 'Elegí un bloque libre para el período solicitado.');
+            return;
+        }
+
         $detalle = $this->normalizarDetalleCambio([
             'horario_base_id' => $horario->id,
             'bloque_nuevo_id' => (int) $this->nuevo_bloque_id,
@@ -267,6 +273,9 @@ class CambioHorario extends Component
         $this->detallesCambio[] = $detalle;
 
         $this->resetDetalleCambioForm();
+        if ($this->tipo_cambio === 'cambio') {
+            $this->dia_nuevo = $detalle['dia_nuevo'];
+        }
         $this->invalidarActaPorDetalle();
     }
 
@@ -567,6 +576,7 @@ class CambioHorario extends Component
 
         return BloqueHorario::query()
             ->where('es_editable', true)
+            ->where('tipo', 'clase')
             ->whereIn('turno', $turnos)
             ->orderBy('orden')
             ->get(['id', 'nombre', 'turno', 'orden', 'hora_inicio', 'hora_fin'])
@@ -597,6 +607,9 @@ class CambioHorario extends Component
 
     public function updated($property): void
     {
+        if (in_array($property, ['fecha_desde', 'fecha_hasta', 'duracion'], true) && $this->tipo_cambio === 'cambio') {
+            $this->nuevo_bloque_id = null;
+        }
         $camposQueInvalidanActa = [
             'duracion',
             'tipo_cambio',

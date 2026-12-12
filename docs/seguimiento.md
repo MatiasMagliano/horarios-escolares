@@ -23,6 +23,7 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 - [x] 12/12/2026 · Rediseñar el punto 4 de permutas y explicar los conflictos de reserva.
 - [x] 12/12/2026 · 1.3.1 · [Planificar la ocupación docente y los huecos](diseno-permutas.md#ocupacion-docente) y ampliar P02, P04 y P05. Plan revisado.
 - [x] 12/12/2026 · 1.3.2 · Incorporar huecos seleccionables a las dos columnas para permutas asimétricas. Implementar avisos agrupados y grilla semanal por docente desde Docentes y la simulación. Conservar el borrador y verificar P02a–P02c, P04a y P05a–P05e.
+- [x] 12/12/2026 · 1.3.2.a · Vista partida para cambios simples, con origen y disponibilidad del curso por día.
 - [ ] 1.3.3 · Aplicar y restituir movimientos con SCD2. Probar transacciones y concurrencia en MariaDB (P10–P16 y P35).
 - [ ] Prioridad baja · Evaluar cierre de divisiones con historial, cambios estructurales excepcionales y carga inicial por CSV.
 - [ ] 11/12/2026 · Compartir calendario lectivo con alumnos.
@@ -133,3 +134,9 @@ Se contrastó el plan con el simulador, el formulario y los permisos. Se añadie
 Matías confirmó `teachers.view` para la consulta. Codex incorporó [HorarioDocente](../app/Livewire/HorarioDocente.php) en Docentes y en las alertas del simulador, agrupación de conflictos y [huecos seleccionables](../app/Support/Horarios/HuecosPermuta.php). Se mantienen los permisos de escritura. Sin migraciones.
 
 Pasaron 64 pruebas y 392 aserciones por motor en SQLite en memoria y MariaDB descartable. Compilación Vite correcta. Chromium con datos sintéticos verificó la permuta de dos por tres hasta la firma y la consulta desde Docentes. Con el hueco del martes a las 07:10, una clase simultánea en otro curso generó un aviso de 07:10 a 09:10. Se resaltaron tres módulos y se conservaron cinco movimientos al cambiar la fecha y cerrar. En Apache se comprobó la redirección al ingreso de ambas rutas. Próximo paso en 1.3.3 · aplicación y restitución SCD2.
+
+### 12/12/2026 · 1.3.2.a · Cambios simples
+
+Matías pidió extender la vista partida al punto 4 del cambio simple. Codex implementó [origen y destino](../resources/views/livewire/partials/traslado-modulos.blade.php) con observaciones y movimientos reversibles en el borrador. La disponibilidad del curso comparte la consulta de las permutas. La simulación comprueba también docente y espacio. Sin migraciones.
+
+Pasaron 65 pruebas y 413 aserciones por motor en SQLite en memoria y MariaDB descartable. Compilación Vite correcta. Chromium con datos sintéticos verificó mover, quitar y volver a mover un módulo, además de completar un cambio simple y una permuta hasta la firma. Retomar en 1.3.3 con la aplicación y restitución SCD2.

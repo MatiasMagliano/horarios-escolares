@@ -301,9 +301,6 @@
                         <details wire:ignore.self class="border rounded p-3 my-3" @if($errors->hasAny(['horario_base_id','dia_nuevo','nuevo_bloque_id','observaciones_detalle'])) open @endif>
                             <summary class="fw-semibold">Mover un módulo por separado</summary>
                             <p class="small text-muted mt-2">Usá esta opción para ocupar un hueco contiguo o elegir otro destino.</p>
-                    @else
-                        <h5 class="mb-4">4. Detalles del cambio</h5>
-                    @endif
                     <div class="row g-2 mb-3">
                         <div class="col-md-4">
                             <select wire:model.live="horario_base_id" aria-label="Horario original" class="form-select" @disabled($this->horariosBaseCambio->isEmpty())>
@@ -361,60 +358,16 @@
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center mt-3 mb-4">
-                        @if($tipo_cambio !== 'permuta') <span class="h5">Detalle de horarios seleccionados</span> @endif
-
                         <button type="button" wire:click="agregarDetalleCambio" class="btn btn-outline-secondary btn-sm">
                             Agregar bloque
                         </button>
                     </div>
 
-                    @if($tipo_cambio === 'permuta')
                         </details>
+                    @else
+                        @include('livewire.partials.traslado-modulos')
                     @endif
                     @error('detalle') <div class="text-danger small mb-2">{{ $message }}</div> @enderror
-
-                    @if($tipo_cambio !== 'permuta')
-                    <table class="table table-sm table-bordered">
-                        <thead>
-                            <tr>
-                                <th>Horario original</th>
-                                <th>Nuevo día</th>
-                                <th>Nuevo bloque</th>
-                                <th>Obs.</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($detallesCambio as $index => $detalle)
-                            <tr>
-                                <td>
-                                    <div>{{ $detalle['materia'] }} · {{ $detalle['curso'] }} · {{ $detalle['docente'] }}</div>
-                                    <div class="small text-muted">
-                                        {{ $detalle['dia_original_texto'] ?? '—' }}
-                                        · {{ $detalle['bloque_original_texto'] ?? '—' }}
-                                    </div>
-                                </td>
-                                <td>{{ $detalle['dia_nuevo_texto'] ?? '—' }}</td>
-                                <td>{{ $detalle['bloque_nuevo_texto'] ?? '—' }}</td>
-                                <td>{{ $detalle['observaciones'] ?: '—' }}</td>
-                                <td>
-                                    <button type="button"
-                                        wire:click="eliminarDetalleCambio({{ $index }})"
-                                        class="btn btn-sm btn-danger">
-                                        X
-                                    </button>
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="5" class="text-muted text-center">
-                                    Sin detalles cargados todavía.
-                                </td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                    @endif
                     @include('livewire.partials.cambio-horario-preview')
 
                     <hr class="my-4">

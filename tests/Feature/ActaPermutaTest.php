@@ -176,6 +176,26 @@ class ActaPermutaTest extends TestCase
         $form->set('fecha_hasta', '2026-05-10')->call('previsualizar')->assertHasNoErrors();
     }
 
+    public function test_cambio_simple_en_dos_columnas_controla_la_ocupacion_del_curso(): void
+    {
+        $form = $this->formulario(false)->assertSee('Horario actual')->assertSee('Nuevo horario')
+            ->set('horario_base_id', $this->horas[1]->id)->set('dia_nuevo', 1)
+            ->assertSee('Ocupado')->assertSee('Libre')
+            ->set('nuevo_bloque_id', $this->bloques[4]->id)->call('agregarDetalleCambio')
+            ->assertHasErrors('nuevo_bloque_id')->assertSet('detallesCambio', [])
+            ->set('nuevo_bloque_id', $this->bloques[3]->id)->set('observaciones_detalle', 'Reubicación')
+            ->call('agregarDetalleCambio')->assertHasNoErrors()->assertSee('Reubicación')
+            ->assertSet('dia_nuevo', 1)->assertSee('Seleccionado');
+        $form->set('horario_base_id', $this->horas[2]->id)
+            ->set('nuevo_bloque_id', $this->bloques[3]->id)->call('agregarDetalleCambio')
+            ->assertHasErrors('nuevo_bloque_id')->call('eliminarDetalleCambio', 0)
+            ->assertDontSee('Seleccionado')->assertSet('detallesCambio', []);
+        $form->set('dia_nuevo', 3)->set('nuevo_bloque_id', $this->bloques[1]->id)
+            ->call('agregarDetalleCambio')->call('previsualizar')->assertSee('2 celdas afectadas')
+            ->call('guardar')->assertHasNoErrors();
+        $form->call('editar', Tramite::sole()->id)->assertSee('Miércoles')->assertSee('Quitar');
+    }
+
     private function agregar($form, array $movimientos): void
     {
         foreach ($movimientos as $de => $a) {

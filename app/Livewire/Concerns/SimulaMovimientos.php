@@ -5,6 +5,7 @@ namespace App\Livewire\Concerns;
 use App\Models\BloqueHorario;
 use App\Models\Curso;
 use App\Models\CursoMateria;
+use App\Support\Horarios\DisponibilidadHoraria;
 use App\Support\Horarios\HuecosPermuta;
 use App\Support\Horarios\SimuladorCambioHorario;
 use Illuminate\Support\Facades\Gate;
@@ -26,13 +27,56 @@ trait SimulaMovimientos
             ->map(fn ($id) => $this->horariosBaseCambio->filter(fn ($h) => $h->docenteVigente?->id == $id)->keyBy('id'));
     }
 
-    public function getHuecosProperty(): array
+    private function periodoMovimientos(): array
     {
         $desde = $this->fecha_desde ?: today()->toDateString();
         $fin = $this->duracion === 'temporal' ? ($this->fecha_hasta ?: $desde) : '9999-12-31';
         if (! validator(compact('desde', 'fin'), ['desde' => 'date_format:Y-m-d', 'fin' => 'date_format:Y-m-d|after_or_equal:desde'])->passes()) {
+            return [];
+        }
+
+        return [$desde, $fin];
+    }
+
+    public function getEstadosDestinoProperty(): array
+    {
+        $periodo = $this->periodoMovimientos();
+        if (! $periodo || ! $this->dia_nuevo || ! $this->curso_id) {
+            return [];
+        }
+        [$desde, $fin] = $periodo;
+        $ocupadas = app(DisponibilidadHoraria::class)->ocupacionCursos(
+            collect([$this->curso_id]), BloqueHorario::all()->keyBy('id'), $desde, $fin, $this->cambio,
+            $this->detallesCambio, array_column($this->detallesCambio, 'horario_base_id')
+        );
+        $estados = [];
+        foreach ($this->bloquesCambio as $bloque) {
+            $estados[$bloque->id] = null;
+            foreach ($ocupadas[$this->curso_id][$this->dia_nuevo] ?? [] as [$otro, $estado]) {
+                if ($otro->hora_inicio < $bloque->hora_fin && $otro->hora_fin > $bloque->hora_inicio) {
+                    $estados[$bloque->id] = $estado;
+                }
+            }
+        }
+
+        return $estados;
+    }
+
+    public function updatedDiaNuevo(): void
+    {
+        if ($this->tipo_cambio === 'cambio') {
+            $this->nuevo_bloque_id = null;
+        }
+    }
+
+    public function getHuecosProperty(): array
+    {
+        $periodo = $this->periodoMovimientos();
+        if (! $periodo) {
             return ['moduloA' => [], 'moduloB' => []];
         }
+
+        [$desde, $fin] = $periodo;
 
         return app(HuecosPermuta::class)->buscar($this->lados, $this->institucion, $desde, $fin, $this->cambio, $this->detallesCambio);
     }
@@ -117,7 +161,9 @@ trait SimulaMovimientos
 
     public function updatedHorarioBaseId(): void
     {
-        $this->nuevo_bloque_id = null;
+        if ($this->tipo_cambio === 'permuta') {
+            $this->nuevo_bloque_id = null;
+        }
     }
 
     private function participantes(): array
