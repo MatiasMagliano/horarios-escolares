@@ -1,0 +1,20 @@
+# Horarios Escolares
+
+Laravel 12 · Livewire 4 · Linux/Apache2 · MariaDB (`mysql`).
+
+## Trabajo compartido
+
+- Al empezar, revisar `git status --short` y el pendiente relevante en [seguimiento](docs/seguimiento.md). Preservar cambios locales y funcionalidad existente.
+- Al cerrar, actualizar allí pendientes y bitácora con fecha, cambio, verificación y próximo paso. Reservar AGENTS.md para reglas estables.
+- Consultar según la tarea el [relevamiento](docs/relevamiento.md) o el [inventario de rutas, permisos y tablas](docs/inventario.md).
+
+## Reglas
+
+- Aislar datos, permisos y caché por institución. Presets solo para roles nuevos.
+- Mostrar e imprimir la grilla vigente. Preservar historial SCD2. Aplicar [permutas](docs/relevamiento.md#6-reglas-de-permuta-confirmadas) con acta firmada por ambos docentes y sin solapamientos. Solo los temporales pasan a finalizado.
+- La instalación contiene datos reales. Los seeders escolares reproducen 2024. Usar datos sintéticos aislados y proteger credenciales y datos personales.
+
+## Verificación
+
+- Confirmar `pdo_sqlite` y conexión efectiva en memoria antes de ejecutar `DB_CONNECTION=sqlite DB_DATABASE=:memory: php artisan test`.
+- Frontend · `npm run build` y recorrido en navegador desde Apache.
