@@ -1,6 +1,6 @@
 # Etapa 1 · Casos de prueba de cambios y permutas
 
-11/12/2026 · Revisión `d43eefa` · **Borrador para aprobación de Matías.** Son resultados esperados, todavía sin implementar ni ejecutar. [Seguimiento](seguimiento.md) · [Reglas del dominio](relevamiento.md#6-reglas-de-permuta-confirmadas)
+11/12/2026 · Revisión `d43eefa` · **Base de trabajo aceptada por Matías.** Los casos describen resultados esperados. Ver [diseño técnico](diseno-permutas.md). [Seguimiento](seguimiento.md) · [Reglas del dominio](relevamiento.md#6-reglas-de-permuta-confirmadas)
 
 ## Qué hay hoy
 
@@ -32,7 +32,7 @@ Vigencia propuesta del lunes 04/05/2026 al domingo 17/05/2026 inclusive. Compara
 | P03 | Repetir P02 con el módulo 3 ocupado por otra materia | Identificar la ocupación y exigir otro horario. Ninguna materia se desplaza implícitamente |
 | P04 | Dos cursos de la misma escuela intercambian franjas de laboratorio. Cada curso tiene libre su nueva franja | Actualizar ambas grillas y la ocupación del laboratorio juntas. Repetir con un tercer curso ocupando el laboratorio y bloquear |
 | P05 | En casos independientes, el docente, el curso o el aula tienen otra clase en destino | Advertir quién o qué se superpone y cuándo. Probar también bloques con distintos identificadores y horarios que se solapan |
-| P06 | Repetir un origen, duplicar un destino en el mismo curso, elegir recreo o perder una hora | Rechazar cada variante. No modificar la grilla |
+| P06 | Repetir un origen, duplicar un destino en el mismo curso, elegir recreo, sábado o domingo, o perder una hora | Rechazar cada variante. No modificar la grilla |
 | P07 | Generar, editar y autorizar el acta | Un documento con ambos docentes, cursos, materias, origen, destino y período. Cambiar un movimiento en borrador obliga a regenerar el acta |
 | P08 | Intentar activar sin autorización, sin adjunto o con una sola firma | Bloquear cada intento. Solo el acta con ambas firmas habilita la activación. Firmar por sí solo no mueve horas |
 | P09 | Anular en borrador o autorizado. Intentar anular tras firmar | Permitir los dos primeros y rechazar el último. Conservar la trazabilidad y la grilla |
@@ -92,4 +92,4 @@ Vigencia propuesta del lunes 04/05/2026 al domingo 17/05/2026 inclusive. Compara
 
 **Avisos.** Para P23, tarjeta «Próximos vencimientos» en el dashboard junto a cambios pendientes. Filtrar por institución activa y permiso de consulta, ordenar por vencimiento y mostrar fecha, días restantes, curso y enlace al trámite. El aviso no ejecuta el cierre. El panel solo informa a quienes ingresan.
 
-**Siguiente paso.** Confirmar los casos y la política de edición antes de modificar código. Luego escribir pruebas con datos sintéticos y validar transacciones y concurrencia en MariaDB aislada.
+**Etapa 1.1.** Se automatizó el cálculo de P01–P06, P18 y P22 con [datos sintéticos](../tests/Feature/SimuladorCambioHorarioTest.php). Quedan para etapas posteriores el formulario, las actas, la persistencia y las pruebas de concurrencia.

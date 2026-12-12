@@ -17,7 +17,9 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 - [x] 11/12/2026 · Confirmadas A–D en [pruebas de permutas](pruebas-permutas.md).
 - [x] 11/12/2026 · Definidos ciclo lectivo, continuidad, frizado institucional y obligatoriedad de actas.
 - [x] 11/12/2026 · Confirmados P30 y el alcance de las reasignaciones de docente y espacio.
-- [ ] 11/12/2026 · Validar el diseño de pruebas de permutas con Matías. Priorizar movimientos con acta, vigencia y restitución. Separar la propuesta CSV.
+- [x] 11/12/2026 · Matías aceptó P01–P35 como base de trabajo. Preparado el [diseño técnico](diseno-permutas.md).
+- [x] 11/12/2026 · Etapa 1.1 · Simulación de solo lectura y pruebas de cálculo P01–P06, P18 y P22.
+- [ ] Etapa 1.2 · Integrar la vista previa, participantes y acta en Livewire. Revisar permisos y frizado institucional.
 - [ ] Prioridad baja · Evaluar cierre de divisiones con historial, cambios estructurales excepcionales y carga inicial por CSV.
 - [ ] 11/12/2026 · Compartir calendario lectivo con alumnos y proteger los movimientos de horario tras el frizado, sin excepciones.
 - [ ] 11/12/2026 · Avisar vencimientos temporales con al menos siete días de anticipación. Tarjeta de dashboard propuesta en P23.
@@ -83,3 +85,11 @@ Matías confirmó que el ciclo comienza el 1 de marzo, se mantiene la grilla y t
 ### 11/12/2026 · Alcance de cambios de horario
 
 Matías confirmó continuidad del acta entre ciclos y separó suplencias y espacios de los movimientos de horario. Se corrigió P32 y se agregó P35. Revisados modelos, edición de asignaciones y claves foráneas. La baja física puede perder versiones. Las excepciones administrativas no bloquean las permutas. Próximo paso, confirmar los casos de movimiento y restitución. Solo documentación.
+
+### 11/12/2026 · Diseño técnico de la etapa 1 sobre f557da1
+
+Codex documentó la representación de movimientos, la aplicación y restitución por celda y la programación. Se incorporó la aclaración de Matías sobre clases solo de lunes a viernes. Pasaron las 31 pruebas existentes y un ensayo temporal de representación en SQLite con datos sintéticos. No se modificaron código ni esquema. Retomar con el primer bloque de pruebas del diseño.
+
+### 11/12/2026 · Etapa 1.1 · Simulador de cambios y permutas
+
+Codex implementó [cálculo y disponibilidad](diseno-permutas.md#etapa-11--simulación-implementada) sin modificar formularios ni persistir movimientos. Se añadieron 14 pruebas. Pasaron 45 pruebas y 176 aserciones en cada motor, SQLite en memoria y MariaDB descartable. Solo datos sintéticos. Hasta disponer de programación explícita se reserva preventivamente el destino firmado. Retomar con el formulario de etapa 1.2.
