@@ -43,6 +43,7 @@ class CambioHorario extends Model
         'autorizado_en',
         'firmado_por',
         'firmado_en',
+        'firmas_verificadas_en',
         'activado_por',
         'activado_en',
         'finalizado_por',
@@ -61,6 +62,7 @@ class CambioHorario extends Model
         'fecha_hasta' => 'date',
         'autorizado_en' => 'date',
         'firmado_en' => 'date',
+        'firmas_verificadas_en' => 'datetime',
         'activado_en' => 'date',
         'finalizado_en' => 'date',
         'anulado_en' => 'datetime',
@@ -160,7 +162,7 @@ class CambioHorario extends Model
 
         $this->olvidarCacheDashboard();
     }
-    public function firmar(User $user, ?string $pathActa = null)
+    public function firmar(User $user, ?string $pathActa = null, bool $verificadas = false)
     {
         if ($this->estado !== 'autorizado') {
             throw new \Exception('Debe estar autorizado.');
@@ -176,9 +178,12 @@ class CambioHorario extends Model
             'firmado_en' => now(),
         ];
 
-        if ($pathActa) {
-            $data['path_acta'] = $pathActa;
+        if (!$pathActa || !$verificadas) {
+            throw new \DomainException('Se requiere el documento y la verificación de firmas.');
         }
+        $data['firmas_verificadas_en'] = now();
+
+        $data['path_acta'] = $pathActa;
 
         $this->update($data);
 
@@ -205,6 +210,9 @@ class CambioHorario extends Model
     }
     public function activar(User $user)
     {
+        if ($this->tipo_cambio === 'permuta') {
+            throw new \DomainException('La aplicación de permutas a la grilla todavía no está habilitada.');
+        }
         if ($this->estado !== 'firmado') {
             throw new \Exception('Debe estar firmado.');
         }

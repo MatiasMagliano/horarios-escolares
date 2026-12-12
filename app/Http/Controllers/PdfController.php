@@ -52,6 +52,7 @@ class PdfController extends Controller
 
     public function cambioHorarioActa(CambioHorario $cambio)
     {
+        abort_unless($cambio->acta && in_array($cambio->estado, ['autorizado', 'firmado', 'activo', 'finalizado'], true), 404);
         $cambio->asignarNumeroActaSiCorresponde();
         $cambio->loadMissing(['docente', 'curso', 'materia', 'solicitante']);
         $cambio->refresh();
@@ -71,9 +72,10 @@ class PdfController extends Controller
     public function cambioHorarioActaFirmada(CambioHorario $cambio)
     {
         abort_unless($cambio->path_acta, 404);
-        abort_unless(Storage::disk('public')->exists($cambio->path_acta), 404);
+        $disk = Storage::disk($cambio->firmas_verificadas_en ? 'local' : 'public');
+        abort_unless($disk->exists($cambio->path_acta), 404);
 
-        return Storage::disk('public')->response(
+        return $disk->response(
             $cambio->path_acta,
             "acta-firmada-cambio-horario-{$cambio->id}." . pathinfo($cambio->path_acta, PATHINFO_EXTENSION)
         );

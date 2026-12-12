@@ -2,6 +2,8 @@
 
 [Volver al relevamiento](relevamiento.md) · Revisión `fc8a531`. Generado desde Laravel, el catálogo del código y los metadatos de MariaDB. No incluye registros de usuarios ni datos escolares.
 
+Actualización posterior a la revisión inicial · [Etapa 1.2](diseno-permutas.md#etapa-12--formulario-y-frizado-implementados). La migración agrega `datos_institucionales.grilla_frizada`, `cambio_horario_detalles.cm_docente_id` y `cambios_horario.firmas_verificadas_en`.
+
 ## Rutas propias
 
 Se omiten HEAD implícito y el grupo web común. Las verificaciones internas de cada acción se suman a las de la ruta.

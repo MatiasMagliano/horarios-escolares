@@ -2,6 +2,8 @@
 
 11/12/2026 · Código de referencia `fc8a531` · [Seguimiento](../AGENTS.md) · [Inventario de rutas, roles y tablas](inventario.md)
 
+Actualización posterior a la revisión inicial · [Etapa 1.2](diseno-permutas.md#etapa-12--formulario-y-frizado-implementados). La migración agrega `datos_institucionales.grilla_frizada`, `cambio_horario_detalles.cm_docente_id` y `cambios_horario.firmas_verificadas_en`.
+
 ## Alcance confirmado de la primera versión
 
 Matías indicó el 11/12/2026 que se debe preservar el funcionamiento actual. La instalación aún no se probó en producción. Contiene datos reales y los seeders escolares reproducen una fotografía de 2024. En el diagnóstico inicial se ejecutaron parcialmente esos seeders en memoria. Para nuevas pruebas usar datos sintéticos.

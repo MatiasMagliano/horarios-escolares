@@ -25,13 +25,38 @@ final class SimuladorCambioHorario
      */
     public function simular(string $tipo, array $detalles, string $desde, ?string $hasta = null, ?CambioHorario $actual = null): array
     {
+        Gate::authorize($actual ? 'schedule_changes.update' : 'schedule_changes.create');
+
+        return $this->calcular($tipo, $detalles, $desde, $hasta, $actual);
+    }
+
+    public function verificarParaAutorizar(CambioHorario $actual): void
+    {
+        Gate::authorize('schedule_changes.approve');
+        $actual->load('detalles.horarioBase.cmDocenteVigente');
+        foreach ($actual->detalles as $detalle) {
+            if (($detalle->cm_docente_id || $actual->tipo_cambio === 'permuta')
+                && (!$detalle->cm_docente_id || $detalle->cm_docente_id !== $detalle->horarioBase?->cmDocenteVigente?->id)) {
+                throw new \DomainException('Cambió la asignación docente. Volvé a preparar el acta.');
+            }
+        }
+        $resultado = $this->calcular(
+            $actual->tipo_cambio,
+            $actual->detalles->map->only(['horario_base_id', 'dia_nuevo', 'bloque_nuevo_id'])->all(),
+            $actual->fecha_desde->toDateString(), $actual->fecha_hasta?->toDateString(), $actual
+        );
+        if ($resultado['conflictos']) {
+            throw new \DomainException(collect($resultado['conflictos'])->flatten()->first());
+        }
+    }
+
+    private function calcular(string $tipo, array $detalles, string $desde, ?string $hasta, ?CambioHorario $actual): array
+    {
         $escuela = $this->contexto->institucion();
         if (! $escuela || ! auth()->user()?->puedeAccederInstitucion($escuela->id)
             || ($actual && (! $actual->exists || $actual->institucion_id !== $escuela->id))) {
             throw new AuthorizationException;
         }
-        Gate::authorize($actual ? 'schedule_changes.update' : 'schedule_changes.create');
-
         $validator = Validator::make(compact('tipo', 'detalles', 'desde', 'hasta'), [
             'tipo' => 'required|in:cambio,permuta',
             'desde' => 'required|date_format:Y-m-d',

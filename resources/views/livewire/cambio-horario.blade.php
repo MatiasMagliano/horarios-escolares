@@ -66,7 +66,7 @@
                                 Ver detalles
                             </button>
 
-                            @if($puedeCrearCambios && $c->estado === 'borrador')
+                            @if($puedeEditarCambios && $c->estado === 'borrador')
                             <button wire:click="editar({{ $c->id }})"
                                 type="button"
                                 class="btn btn-sm btn-outline-primary">
@@ -109,7 +109,9 @@
                             </button>
                             @endif
 
-                            @if($puedeEfectivizarCambios && $c->estado === 'firmado')
+                            @if($c->tipo_cambio === 'permuta' && $c->estado === 'firmado')
+                            <span class="small text-muted px-2">Pendiente de aplicación a la grilla</span>
+                            @elseif($puedeEfectivizarCambios && $c->estado === 'firmado')
                             <button wire:click="activar({{ $c->id }})"
                                 type="button"
                                 class="btn btn-sm btn-outline-success">
@@ -144,6 +146,11 @@
                                 class="form-control form-control-sm"
                                 accept=".pdf,.jpg,.jpeg,.png">
                             @error("actasFirmadas.$c->id") <div class="text-danger small">{{ $message }}</div> @enderror
+                            <label class="d-block small my-2">
+                                <input type="checkbox" wire:model="firmasVerificadas.{{ $c->id }}">
+                                {{ $c->tipo_cambio === 'permuta' ? 'Verifiqué las firmas de ambos docentes y de Dirección.' : 'Verifiqué las firmas del solicitante y de Dirección.' }}
+                            </label>
+                            @error("firmasVerificadas.$c->id") <div class="text-danger small">{{ $message }}</div> @enderror
                             <button wire:click="firmar({{ $c->id }})"
                                 type="button"
                                 class="btn btn-sm btn-outline-warning mt-1">
@@ -250,6 +257,9 @@
                         </div>
                     </div>
 
+                    @if($tipo_cambio === 'permuta')
+                        @include('livewire.partials.permuta-participantes')
+                    @endif
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="h5">3. Fechas</span>
                     </div>
@@ -258,7 +268,7 @@
                             {{-- Ciclo lectivo --}}
                             <div class="mb-3">
                                 <label for="ciclo_lectivo">Ciclo lectivo</label>
-                                <input type="number" wire:model="ciclo_lectivo" class="form-control">
+                                <input type="number" wire:model.live="ciclo_lectivo" class="form-control">
                                 @error('ciclo_lectivo') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>
@@ -266,7 +276,7 @@
                             {{-- Fecha desde --}}
                             <div class="mb-3">
                                 <label>Desde</label>
-                                <input type="date" wire:model="fecha_desde" class="form-control">
+                                <input type="date" wire:model.live="fecha_desde" class="form-control">
                                 @error('fecha_desde') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>
@@ -275,7 +285,7 @@
                             {{-- Fecha hasta (opcional) --}}
                             <div class="mb-3">
                                 <label>Hasta</label>
-                                <input type="date" wire:model="fecha_hasta" class="form-control">
+                                <input type="date" wire:model.live="fecha_hasta" class="form-control">
                                 @error('fecha_hasta') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>
@@ -287,10 +297,12 @@
                         <span class="h5">4. Detalles del cambio</span>
                     </div>
 
-                    @if($tipo_cambio === 'cambio')
+                    @if($tipo_cambio === 'permuta')
+                        <p class="text-muted">Agregá cada módulo de ambos docentes con su destino. Comprobá el intercambio completo antes de generar el acta.</p>
+                    @endif
                     <div class="row g-2 mb-3">
                         <div class="col-md-4">
-                            <select wire:model="horario_base_id" class="form-select" @disabled($this->horariosBaseCambio->isEmpty())>
+                            <select wire:model.live="horario_base_id" aria-label="Horario original" class="form-select" @disabled($this->horariosBaseCambio->isEmpty())>
                                 <option value="">Horario original...</option>
                                 @foreach($this->horariosBaseCambio as $h)
                                 @php
@@ -299,7 +311,7 @@
                                 : 'Bloque sin datos';
                                 @endphp
                                 <option value="{{ $h->id }}">
-                                    {{ $this->diaSemanaTexto($h->dia_semana) }} · {{ $bloqueTexto }}
+                                    {{ $h->cursoMateria->materia->nombre }} · {{ $h->curso->nombre_completo }} · {{ $h->docenteVigente?->nombre_completo }} · {{ $this->diaSemanaTexto($h->dia_semana) }} · {{ $bloqueTexto }}
                                 </option>
                                 @endforeach
                             </select>
@@ -307,7 +319,7 @@
                         </div>
 
                         <div class="col-md-2">
-                            <select wire:model="dia_nuevo" class="form-select">
+                            <select wire:model="dia_nuevo" aria-label="Nuevo día" class="form-select">
                                 <option value="">Día nuevo...</option>
                                 <option value="1">Lunes</option>
                                 <option value="2">Martes</option>
@@ -319,7 +331,7 @@
                         </div>
 
                         <div class="col-md-3">
-                            <select wire:model="nuevo_bloque_id" class="form-select">
+                            <select wire:model="nuevo_bloque_id" wire:key="destino-{{ $horario_base_id }}" aria-label="Nuevo bloque" class="form-select">
                                 <option value="">Bloque nuevo...</option>
                                 @foreach($this->bloquesCambioPorFranja as $franja => $bloques)
                                 <optgroup label="{{ $this->designacionTurno($franja) }}">
@@ -367,7 +379,7 @@
                             @forelse($detallesCambio as $index => $detalle)
                             <tr>
                                 <td>
-                                    <div>{{ $detalle['materia'] ?? '—' }}</div>
+                                    <div>{{ $detalle['materia'] }} · {{ $detalle['curso'] }} · {{ $detalle['docente'] }}</div>
                                     <div class="small text-muted">
                                         {{ $detalle['dia_original_texto'] ?? '—' }}
                                         · {{ $detalle['bloque_original_texto'] ?? '—' }}
@@ -393,11 +405,7 @@
                             @endforelse
                         </tbody>
                     </table>
-                    @else
-                    <div class="alert alert-info">
-                        La carga específica de permutas queda para el siguiente bloque de trabajo.
-                    </div>
-                    @endif
+                    @include('livewire.partials.cambio-horario-preview')
 
                     <hr class="my-4">
                     <div class="d-flex justify-content-between align-items-center">
@@ -554,7 +562,7 @@
                                 @php
                                 $hb = $detalle->horarioBase;
                                 $hbMateria = $hb?->cursoMateria?->materia?->nombre ?? '—';
-                                $hbDocente = $hb?->docenteVigente?->nombre ?? '—';
+                                $hbDocente = $detalle->asignacionOriginal?->docente?->nombre_completo ?? $hb?->docenteVigente?->nombre ?? '—';
                                 $hbDia = $this->diaSemanaTexto($hb?->dia_semana);
                                 $hbBloque = $hb?->bloque
                                 ? trim($hb->bloque->nombre . ' (' . $hb->bloque->hora_inicio?->format('H:i') . ' - ' . $hb->bloque->hora_fin?->format('H:i') . ')')
@@ -562,7 +570,7 @@
                                 @endphp
                                 <tr>
                                     <td>
-                                        <div>{{ $hbMateria }}</div>
+                                        <div>{{ $hbMateria }} · {{ $hb?->curso?->nombre_completo }}</div>
                                         <div class="small text-muted">{{ $hbDocente }} · {{ $hbDia }} · {{ $hbBloque }}</div>
                                     </td>
                                     <td>{{ $this->diaSemanaTexto($detalle->dia_nuevo) }}</td>
@@ -652,7 +660,7 @@
                 return;
             }
 
-            component.set('acta', input.value);
+            component.$set('acta', input.value, false);
         });
 
         Livewire.on('trix-cargar-html', (payload) => {
@@ -665,7 +673,7 @@
             const html = payload?.html ?? '';
             editor.dataset.loadingHtml = 'true';
             input.value = html;
-            editor.editor.loadHTML(html);
+            editor.editor?.loadHTML(html);
             requestAnimationFrame(() => {
                 delete editor.dataset.loadingHtml;
             });

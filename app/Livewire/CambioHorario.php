@@ -3,6 +3,12 @@
 namespace App\Livewire;
 
 use Livewire\Component;
+use App\Livewire\Concerns\SimulaMovimientos;
+use App\Models\Institucion;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use App\Models\CambioHorario as CambioHorarioModel;
 use Carbon\Carbon;
 use App\Models\Docente;
@@ -13,6 +19,7 @@ use App\Models\BloqueHorario;
 use App\Models\CambioHorarioDetalle;
 use App\Models\HorarioBase;
 use App\Support\Horarios\TurnoHelper;
+use App\Support\Horarios\SimuladorCambioHorario;
 use App\Support\Instituciones\InstitucionContext;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +28,7 @@ use Livewire\WithFileUploads;
 
 class CambioHorario extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, SimulaMovimientos;
 
     protected $listeners = [
         'cambio-horario-detalles-actualizados' => 'invalidarActaPorDetalle',
@@ -36,16 +43,22 @@ class CambioHorario extends Component
     public $docente_id;
     public $curso_id;
     public $materia_id;
+    #[Locked]
     public $cursosFiltrados = [];
+    #[Locked]
     public $materiasFiltradas = [];
     public $ciclo_lectivo;
     public $acta = '';
+    #[Locked]
     public $acta_original = '';
     public $fecha_actual;
     public $fecha_desde;
     public $fecha_hasta;
+    #[Locked]
     public $acta_finalizada = false;
+    public array $firmasVerificadas = [];
     public array $actasFirmadas = [];
+    #[Locked]
     public array $detallesCambio = [];
     public $horario_base_id;
     public $nuevo_bloque_id;
@@ -57,7 +70,7 @@ class CambioHorario extends Component
     public function mount()
     {
         $this->fecha_desde = today()->format('Y-m-d');
-        $this->ciclo_lectivo = (int) now()->format('Y');
+        $this->ciclo_lectivo = today()->subMonthsNoOverflow(2)->year;
         $this->institucion = auth()->user()?->institucionActiva;
     }
 
@@ -120,6 +133,7 @@ class CambioHorario extends Component
     {
         Gate::authorize('schedule_changes.create');
 
+        $this->resetValidation();
         $this->resetExcept('modo');
         $this->institucion = auth()->user()?->institucionActiva;
         $this->modo = 'formulario';
@@ -132,7 +146,7 @@ class CambioHorario extends Component
         $this->resetDetalleCambioForm();
         $this->acta_original = '';
         $this->fecha_desde = today()->format('Y-m-d');
-        $this->ciclo_lectivo = (int) now()->format('Y');
+        $this->ciclo_lectivo = today()->subMonthsNoOverflow(2)->year;
         $this->dispatch('trix-set-locked', locked: false);
     }
 
@@ -149,7 +163,7 @@ class CambioHorario extends Component
 
         $actaGuardada = $this->acta_finalizada
             ? $this->acta
-            : $this->cambio?->cuerpo_acta;
+            : null;
 
         $data = [
             'duracion' => $this->duracion,
@@ -169,19 +183,32 @@ class CambioHorario extends Component
         ];
 
         $eraEdicion = (bool) $this->cambio;
+        DB::transaction(function () use ($data) {
+            Institucion::lockForUpdate()->findOrFail(app(InstitucionContext::class)->id());
+            if ($this->cambio) {
+                $this->cambio = CambioHorarioModel::lockForUpdate()->findOrFail($this->cambio->id);
+                if ($this->cambio->estado !== 'borrador') {
+                    throw ValidationException::withMessages(['detalle' => 'El trámite ya no es un borrador.']);
+                }
+            }
+            if ($this->detallesCambio || $this->tipo_cambio === 'permuta' || $this->acta) {
+                $this->previsualizar();
+            }
+            if ($this->cambio) {
+                $this->cambio->update($data);
+                $this->cambio->detalles()->delete();
+            } else {
+                $this->cambio = CambioHorarioModel::create($data);
+            }
 
-        if ($eraEdicion) {
-            $this->cambio->update($data);
-            session()->flash('success', 'Borrador actualizado correctamente.');
-        } else {
-            $this->cambio = CambioHorarioModel::create($data);
-            session()->flash('success', 'Solicitud guardada correctamente.');
-        }
-
-        Cache::forget('dashboard.cambios_horarios');
+            foreach ($this->detallesCambio as $detalle) {
+                $this->cambio->detalles()->create(array_intersect_key($detalle, array_flip([
+                    'horario_base_id', 'cm_docente_id', 'bloque_nuevo_id', 'dia_nuevo', 'observaciones',
+                ])));
+            }
+        });
+        session()->flash('success', $eraEdicion ? 'Borrador actualizado correctamente.' : 'Solicitud guardada correctamente.');
         Cache::forget('dashboard.cambios_horarios.' . app(InstitucionContext::class)->id());
-        $this->cambio->refresh();
-        $this->persistirDetallesCambioPendientes();
         $this->modo = 'listado';
         $this->cambio = null;
     }
@@ -190,16 +217,12 @@ class CambioHorario extends Component
     {
         $teniaActa = (bool) $this->acta || $this->acta_finalizada || (bool) $this->cambio?->acta;
 
-        if ($this->cambio) {
-            $this->cambio->update(['acta' => null]);
-            Cache::forget('dashboard.cambios_horarios');
-            Cache::forget('dashboard.cambios_horarios.' . app(InstitucionContext::class)->id());
-        }
-
+        $this->vistaPrevia = [];
+        $this->resetValidation();
         $this->acta = '';
         $this->acta_original = '';
         $this->acta_finalizada = false;
-        $this->cambio?->refresh();
+
         $this->dispatch('trix-cargar-html', html: '');
         $this->dispatch('trix-set-locked', locked: false);
 
@@ -212,11 +235,7 @@ class CambioHorario extends Component
     {
         Gate::authorize($this->cambio ? 'schedule_changes.update' : 'schedule_changes.create');
 
-        if ($this->tipo_cambio !== 'cambio') {
-            $this->addError('detalle', 'Por ahora estamos afinando solo el cambio de horario.');
-            return;
-        }
-
+        $this->resetValidation();
         $this->validate($this->detalleCambioRules());
 
         if (collect($this->detallesCambio)->contains('horario_base_id', (int) $this->horario_base_id)) {
@@ -243,20 +262,7 @@ class CambioHorario extends Component
             'observaciones' => $this->observaciones_detalle,
         ], $horario);
 
-        if ($this->cambio) {
-            $this->cambio->detalles()->create([
-                'horario_base_id' => $detalle['horario_base_id'],
-                'bloque_nuevo_id' => $detalle['bloque_nuevo_id'],
-                'dia_nuevo' => $detalle['dia_nuevo'],
-                'observaciones' => $detalle['observaciones'],
-                'docente_nuevo_id' => null,
-                'curso_nuevo_id' => null,
-            ]);
-
-            $this->cargarDetallesCambioDesdeModelo();
-        } else {
-            $this->detallesCambio[] = $detalle;
-        }
+        $this->detallesCambio[] = $detalle;
 
         $this->resetDetalleCambioForm();
         $this->invalidarActaPorDetalle();
@@ -272,13 +278,8 @@ class CambioHorario extends Component
             return;
         }
 
-        if (!empty($detalle['id']) && $this->cambio) {
-            $this->cambio->detalles()->whereKey($detalle['id'])->delete();
-            $this->cargarDetallesCambioDesdeModelo();
-        } else {
-            unset($this->detallesCambio[$key]);
-            $this->detallesCambio = array_values($this->detallesCambio);
-        }
+        unset($this->detallesCambio[$key]);
+        $this->detallesCambio = array_values($this->detallesCambio);
 
         $this->invalidarActaPorDetalle();
     }
@@ -294,8 +295,7 @@ class CambioHorario extends Component
             'horario_base_id' => [
                 'required',
                 Rule::exists('horarios_base', 'id')
-                    ->where('institucion_id', $institucionId)
-                    ->where('curso_id', $this->curso_id),
+                    ->where('institucion_id', $institucionId),
             ],
             'dia_nuevo' => 'required|integer|min:1|max:5',
             'nuevo_bloque_id' => [
@@ -323,6 +323,9 @@ class CambioHorario extends Component
 
         return [
             'id' => $detalle['id'] ?? null,
+            'curso_materia_id' => $horario?->curso_materia_id,
+            'cm_docente_id' => $detalle['cm_docente_id'] ?? $horario?->cmDocenteVigente?->id,
+            'docente_id' => $horario?->docenteVigente?->id,
             'horario_base_id' => (int) $detalle['horario_base_id'],
             'materia' => $horario?->cursoMateria?->materia?->nombre ?? 'Materia sin datos',
             'curso' => $horario?->curso?->nombre_completo ?? 'Curso sin datos',
@@ -352,13 +355,16 @@ class CambioHorario extends Component
             'detalles.horarioBase.bloque',
             'detalles.horarioBase.curso',
             'detalles.horarioBase.cursoMateria.materia',
+            'detalles.horarioBase.cmDocenteVigente',
             'detalles.horarioBase.docenteVigente',
+            'detalles.asignacionOriginal.docente',
             'detalles.bloqueNuevo',
         ]);
 
         $this->detallesCambio = $this->cambio->detalles
             ->map(fn (CambioHorarioDetalle $detalle) => $this->normalizarDetalleCambio([
                 'id' => $detalle->id,
+                'cm_docente_id' => $detalle->cm_docente_id,
                 'horario_base_id' => $detalle->horario_base_id,
                 'bloque_nuevo_id' => $detalle->bloque_nuevo_id,
                 'dia_nuevo' => $detalle->dia_nuevo,
@@ -366,32 +372,6 @@ class CambioHorario extends Component
             ], $detalle->horarioBase))
             ->values()
             ->all();
-    }
-
-    private function persistirDetallesCambioPendientes(): void
-    {
-        if (!$this->cambio) {
-            return;
-        }
-
-        foreach ($this->detallesCambio as $detalle) {
-            if (!empty($detalle['id'])) {
-                continue;
-            }
-
-            $creado = $this->cambio->detalles()->create([
-                'horario_base_id' => $detalle['horario_base_id'],
-                'bloque_nuevo_id' => $detalle['bloque_nuevo_id'],
-                'dia_nuevo' => $detalle['dia_nuevo'],
-                'observaciones' => $detalle['observaciones'],
-                'docente_nuevo_id' => null,
-                'curso_nuevo_id' => null,
-            ]);
-
-            $detalle['id'] = $creado->id;
-        }
-
-        $this->cargarDetallesCambioDesdeModelo();
     }
 
     private function resetDetalleCambioForm(): void
@@ -404,14 +384,6 @@ class CambioHorario extends Component
 
     private function limpiarDetallesCambio(): void
     {
-        if ($this->detallesCambio === []) {
-            return;
-        }
-
-        if ($this->cambio) {
-            $this->cambio->detalles()->delete();
-        }
-
         $this->detallesCambio = [];
         $this->resetDetalleCambioForm();
         $this->invalidarActaPorDetalle();
@@ -428,6 +400,9 @@ class CambioHorario extends Component
             return;
         }
 
+        $this->resetValidation();
+        $this->resetDetalleCambioForm();
+        $this->reset('vistaPrevia', 'segundoDocenteId', 'segundaAsignacionId');
         $this->cambio = $cambio;
         $this->modo = 'formulario';
         $this->duracion = $cambio->duracion;
@@ -445,6 +420,11 @@ class CambioHorario extends Component
         $this->cargarCursosDelDocente($this->docente_id);
         $this->cargarMateriasDelCurso($this->curso_id);
         $this->cargarDetallesCambioDesdeModelo();
+        if ($this->tipo_cambio === 'permuta') {
+            $otro = collect($this->detallesCambio)->firstWhere('docente_id', '!=', $this->docente_id);
+            $this->segundoDocenteId = $otro['docente_id'] ?? null;
+            $this->segundaAsignacionId = $otro['curso_materia_id'] ?? null;
+        }
 
         $this->dispatch('trix-cargar-html', html: $this->acta);
         $this->dispatch('trix-set-locked', locked: false);
@@ -459,6 +439,7 @@ class CambioHorario extends Component
 
     public function updatedDocenteId($value): void
     {
+        $this->reset('segundoDocenteId', 'segundaAsignacionId');
         $this->curso_id = null;
         $this->materia_id = null;
         $this->materiasFiltradas = [];
@@ -515,6 +496,7 @@ class CambioHorario extends Component
 
     public function updatedTipoCambio($value): void
     {
+        $this->reset('segundoDocenteId', 'segundaAsignacionId');
         $this->limpiarDetallesCambio();
     }
 
@@ -543,7 +525,7 @@ class CambioHorario extends Component
 
     public function getHorariosBaseCambioProperty()
     {
-        if (!$this->docente_id || !$this->curso_id || !$this->materia_id || $this->tipo_cambio !== 'cambio') {
+        if (!$this->docente_id || !$this->curso_id || !$this->materia_id) {
             return collect();
         }
 
@@ -555,13 +537,8 @@ class CambioHorario extends Component
         return HorarioBase::query()
             ->vigente()
             ->conDocenteVigente()
-            ->where('curso_id', $this->curso_id)
-            ->whereHas('cursoMateria', function ($query) {
-                $query->where('materia_id', $this->materia_id)
-                    ->whereHas('cmDocentes', function ($docentes) {
-                        $docentes->vigente()->where('docente_id', $this->docente_id);
-                    });
-            })
+            ->with(['curso', 'cmDocenteVigente'])
+            ->whereIn('curso_materia_id', $this->participantes())
             ->orderBy('dia_semana')
             ->orderBy('bloque_id');
     }
@@ -572,7 +549,8 @@ class CambioHorario extends Component
             return collect();
         }
 
-        $curso = Curso::query()->find($this->curso_id);
+        $origen = $this->horario_base_id ? $this->buscarHorarioBaseParaDetalle((int) $this->horario_base_id) : null;
+        $curso = $origen?->curso ?? Curso::query()->find($this->curso_id);
 
         if (!$curso) {
             return collect();
@@ -626,7 +604,7 @@ class CambioHorario extends Component
             'fecha_hasta',
         ];
 
-        if (in_array($property, $camposQueInvalidanActa, true) && ($this->acta || $this->acta_finalizada || $this->cambio?->acta)) {
+        if (in_array($property, $camposQueInvalidanActa, true) && ($this->vistaPrevia || $this->acta || $this->acta_finalizada)) {
             $this->invalidarActaPorDetalle();
         }
     }
@@ -646,12 +624,17 @@ class CambioHorario extends Component
             default => 'la Dirección'
         };
 
+        if ($this->tipo_cambio === 'permuta') {
+            $personas = collect($this->detallesCambio)->pluck('docente')->unique()->map(fn ($nombre) => e($nombre))->implode(' y ');
+            $texto = '<p>En '.e($this->institucion?->nombre_institucion).', la Dirección y los docentes '.$personas.' acuerdan la siguiente permuta de horario.</p>';
+        } else {
         $texto = "";
         $texto .= "<p>En la sede del {$this->institucion?->nombre_institucion}, ";
         $texto .= "sito en {$this->institucion?->direccion}, se reúnen {$directorTexto} ";
         $texto .= "{$this->institucion?->nombre_director} y el/la docente {$docente?->nombre_completo} ";
         $texto .= "para acordar un {$this->tipo_cambio} de horario para la materia {$materiaNombre} ";
         $texto .= "del curso {$cursoAnio}° {$cursoDivision}.</p>";
+        }
 
         if ($this->duracion === 'temporal') {
             $desde = $this->fecha_desde ? Carbon::parse($this->fecha_desde)->format('d/m/Y') : '---';
@@ -702,7 +685,7 @@ class CambioHorario extends Component
         $bloqueNuevo = $detalle['bloque_nuevo_texto'] ?? 'bloque sin datos';
 
         if ($this->tipo_cambio === 'permuta') {
-            return e("Los docentes involucrados permutan la hora de {$materia} de {$cursoOriginal}, originalmente los {$diaOriginal} en {$bloqueOriginal}, quedando registrada para los {$diaNuevo} en {$bloqueNuevo}.");
+            return e("El/la docente {$docenteOriginal} permuta la hora de {$materia} de {$cursoOriginal}, originalmente los {$diaOriginal} en {$bloqueOriginal}, quedando registrada para los {$diaNuevo} en {$bloqueNuevo}.");
         }
 
         return e("El/la docente {$docenteOriginal} modifica la hora de {$materia} de {$cursoOriginal}, originalmente los {$diaOriginal} en {$bloqueOriginal}, que pasará a dictarse los {$diaNuevo} en {$bloqueNuevo}.");
@@ -722,15 +705,7 @@ class CambioHorario extends Component
 
     public function generarActa(): void
     {
-        $rules = $this->rules();
-        unset($rules['acta']);
-        $this->validate($rules);
-
-        if ($this->detallesCambio === []) {
-            $this->addError('acta', 'Cargá al menos un detalle del cambio antes de generar el acta.');
-            return;
-        }
-
+        $this->previsualizar();
         $this->acta = $this->textoBase;
         $this->acta_finalizada = false;
         $this->dispatch('trix-cargar-html', html: $this->acta);
@@ -743,6 +718,19 @@ class CambioHorario extends Component
             'acta' => 'required|string|min:10',
         ]);
 
+        $this->previsualizar();
+        if ($this->tipo_cambio === 'permuta') {
+            $texto = html_entity_decode(strip_tags($this->acta), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            foreach ($this->detallesCambio as $item) {
+                foreach (['docente', 'materia', 'curso', 'dia_original_texto', 'dia_nuevo_texto', 'bloque_original_texto', 'bloque_nuevo_texto'] as $campo) {
+                    if (!str_contains($texto, $item[$campo])) {
+                        $this->addError('acta', 'Faltan datos del intercambio. Volvé a generar el acta.');
+                        return;
+                    }
+                }
+            }
+        }
+        $this->acta_original = $this->acta;
         $this->acta_finalizada = true;
         $this->dispatch('trix-set-locked', locked: true);
         session()->flash('success', 'Acta finalizada. Ya podés guardar el borrador.');
@@ -750,16 +738,20 @@ class CambioHorario extends Component
 
     public function verDetalle($id)
     {
+        Gate::authorize('schedule_changes.view');
         $this->cambio = null;
 
         $cambio = CambioHorarioModel::with([
             'solicitante',
+            'detalles.horarioBase.curso',
             'docente',
             'curso',
             'materia',
             'detalles.horarioBase.bloque',
             'detalles.horarioBase.cursoMateria.materia',
+            'detalles.horarioBase.cmDocenteVigente',
             'detalles.horarioBase.docenteVigente',
+            'detalles.asignacionOriginal.docente',
             'detalles.bloqueNuevo',
         ])->find($id);
 
@@ -799,8 +791,12 @@ class CambioHorario extends Component
         Gate::authorize('schedule_changes.approve');
 
         try {
-            $cambio = CambioHorarioModel::findOrFail($id);
-            $cambio->autorizar(auth()->user());
+            DB::transaction(function () use ($id) {
+                Institucion::lockForUpdate()->findOrFail(app(InstitucionContext::class)->id());
+                $cambio = CambioHorarioModel::lockForUpdate()->findOrFail($id);
+                app(SimuladorCambioHorario::class)->verificarParaAutorizar($cambio);
+                $cambio->autorizar(auth()->user());
+            });
 
             session()->flash('success', 'Cambio autorizado correctamente.');
         } catch (\Throwable $e) {
@@ -810,11 +806,10 @@ class CambioHorario extends Component
 
     public function anular($id): void
     {
-        $cambio = CambioHorarioModel::findOrFail($id);
         Gate::authorize('schedule_changes.delete');
 
         try {
-            $cambio->anular(auth()->user());
+            DB::transaction(fn () => CambioHorarioModel::lockForUpdate()->findOrFail($id)->anular(auth()->user()));
             session()->flash('success', 'Cambio anulado correctamente.');
         } catch (\Throwable $e) {
             session()->flash('error', $e->getMessage());
@@ -826,23 +821,30 @@ class CambioHorario extends Component
         Gate::authorize('schedule_changes.sign');
 
         $this->validate([
+            "firmasVerificadas.$id" => 'accepted',
             "actasFirmadas.$id" => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ], [
+            "firmasVerificadas.$id.accepted" => 'Confirmá que verificaste las firmas.',
             "actasFirmadas.$id.required" => 'Subí el acta firmada antes de firmar el trámite.',
             "actasFirmadas.$id.mimes" => 'El acta firmada debe ser PDF, JPG o PNG.',
             "actasFirmadas.$id.max" => 'El acta firmada no debe superar los 5 MB.',
         ]);
 
+        $path = null;
         try {
-            $cambio = CambioHorarioModel::findOrFail($id);
-            $path = $this->actasFirmadas[$id]->store('actas-cambios-horario', 'public');
-
-            $cambio->firmar(auth()->user(), $path);
-            unset($this->actasFirmadas[$id]);
-
+            DB::transaction(function () use ($id, &$path) {
+                $cambio = CambioHorarioModel::lockForUpdate()->findOrFail($id);
+                $path = $this->actasFirmadas[$id]->store('actas-cambios-horario', 'local');
+                $cambio->firmar(auth()->user(), $path, true);
+            });
+            unset($this->actasFirmadas[$id], $this->firmasVerificadas[$id]);
             session()->flash('success', 'Cambio firmado correctamente.');
         } catch (\Throwable $e) {
-            session()->flash('error', $e->getMessage());
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            report($e);
+            session()->flash('error', 'No se pudo registrar el acta firmada. Revisá el estado del trámite.');
         }
     }
 
@@ -882,6 +884,7 @@ class CambioHorario extends Component
                 ->where('activo', true)
                 ->orderBy('nombre_completo')
                 ->get(),
+            'puedeEditarCambios' => Gate::allows('schedule_changes.update'),
             'puedeCrearCambios' => Gate::allows('schedule_changes.create'),
             'puedeAprobarCambios' => Gate::allows('schedule_changes.approve'),
             'puedeEfectivizarCambios' => Gate::allows('schedule_changes.effective'),

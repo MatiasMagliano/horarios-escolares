@@ -1,6 +1,16 @@
 <div>
     <div class="card">
         <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+                <span class="small text-muted">{{ $frizada ? 'Grilla frizada · Los cambios de horario requieren acta.' : 'Grilla en preparación · Carga inicial' }}</span>
+                @if($puedeFrizar)
+                    <button type="button" class="btn btn-outline-primary btn-sm" wire:click="frizar"
+                        wire:confirm="¿Frizar todos los cursos de la institución? Se cerrará la edición manual para todos los usuarios.">
+                        Frizar grilla institucional
+                    </button>
+                @endif
+            </div>
+            @error('frizado') <div class="alert alert-danger">{{ $message }}</div> @enderror
             {{-- SELECTORES --}}
             <div class="mb-4 flex gap-4 items-end">
                 <div class="form-group">
@@ -153,6 +163,7 @@
                 </div>
 
                 <div class="modal-body">
+                    @error('celda') <div class="alert alert-danger">{{ $message }}</div> @enderror
                     <div class="mb-3">
                         <label class="form-label">Materia</label>
                         <select wire:model="cursoMateriaSeleccionada" class="form-select">

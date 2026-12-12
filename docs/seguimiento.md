@@ -19,9 +19,10 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 - [x] 11/12/2026 · Confirmados P30 y el alcance de las reasignaciones de docente y espacio.
 - [x] 11/12/2026 · Matías aceptó P01–P35 como base de trabajo. Preparado el [diseño técnico](diseno-permutas.md).
 - [x] 11/12/2026 · Etapa 1.1 · Simulación de solo lectura y pruebas de cálculo P01–P06, P18 y P22.
-- [ ] Etapa 1.2 · Integrar la vista previa, participantes y acta en Livewire. Revisar permisos y frizado institucional.
+- [x] 11/12/2026 · Etapa 1.2 · Participantes, vista previa, acta única, permisos y frizado institucional.
+- [ ] Etapa 1.3 · Aplicar y restituir movimientos con SCD2. Probar transacciones y concurrencia en MariaDB (P10–P16 y P35).
 - [ ] Prioridad baja · Evaluar cierre de divisiones con historial, cambios estructurales excepcionales y carga inicial por CSV.
-- [ ] 11/12/2026 · Compartir calendario lectivo con alumnos y proteger los movimientos de horario tras el frizado, sin excepciones.
+- [ ] 11/12/2026 · Compartir calendario lectivo con alumnos.
 - [ ] 11/12/2026 · Avisar vencimientos temporales con al menos siete días de anticipación. Tarjeta de dashboard propuesta en P23.
 - [ ] Aplicar cambios con historial SCD2 y completar las permutas según los casos del [relevamiento](relevamiento.md#6-reglas-de-permuta-confirmadas).
 - [x] 11/12/2026 · Etapa 0 · Limitar presets a roles nuevos y comprobar que se preserven personalizaciones.
@@ -93,3 +94,9 @@ Codex documentó la representación de movimientos, la aplicación y restitució
 ### 11/12/2026 · Etapa 1.1 · Simulador de cambios y permutas
 
 Codex implementó [cálculo y disponibilidad](diseno-permutas.md#etapa-11--simulación-implementada) sin modificar formularios ni persistir movimientos. Se añadieron 14 pruebas. Pasaron 45 pruebas y 176 aserciones en cada motor, SQLite en memoria y MariaDB descartable. Solo datos sintéticos. Hasta disponer de programación explícita se reserva preventivamente el destino firmado. Retomar con el formulario de etapa 1.2.
+
+### 11/12/2026 · Etapa 1.2 · Formulario y frizado
+
+Matías pidió implementar la etapa 1.2. Codex conectó el simulador al formulario y agregó el circuito de permutas hasta la firma. Se aplicó la migración incremental en MariaDB tras ensayarla con una escuela sintética. Las instituciones existentes quedaron frizadas. Se conservaron las versiones de horario.
+
+Pasaron 55 pruebas y 288 aserciones por motor en SQLite en memoria y MariaDB descartable. Compilación Vite correcta. Chromium con datos sintéticos en servidor local verificó conflicto, permuta de dos módulos por tres, seis celdas, acta, autorización y adjunto. En Apache se verificó la redirección al ingreso sin usar cuentas reales. Retomar en 1.3 con la aplicación transaccional de los movimientos. La firma todavía deja la grilla intacta.

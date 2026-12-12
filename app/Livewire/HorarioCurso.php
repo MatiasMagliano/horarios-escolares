@@ -1,14 +1,19 @@
 <?php
 
 namespace App\Livewire;
+use App\Models\BloqueHorario;
 
 use App\Models\CursoMateria;
+use App\Models\CambioHorarioDetalle;
 use App\Models\Curso;
 use App\Models\HorarioBase;
 use App\Support\Horarios\HorarioCursoGridBuilder;
 use App\Support\Horarios\TurnoHelper;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use App\Models\Institucion;
+use App\Support\Instituciones\InstitucionContext;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class HorarioCurso extends Component
@@ -38,11 +43,35 @@ class HorarioCurso extends Component
         return $this->gridBuilder()->build($this->cursoId ? (int) $this->cursoId : null);
     }
 
-    // EDICIÓN DE CELDAS (2 funciones)
-    public function editarCelda($bloqueId, $dia)
+    private function escuelaEnPreparacion(bool $bloquear = false): Institucion
     {
         Gate::authorize('schedules.update');
+        $escuela = Institucion::query()->when($bloquear, fn ($q) => $q->lockForUpdate())
+            ->findOrFail(app(InstitucionContext::class)->id());
+        abort_if($escuela->grilla_frizada, 403, 'La grilla ya está frizada.');
 
+        return $escuela;
+    }
+
+    public function frizar(): void
+    {
+        DB::transaction(function () {
+            $escuela = $this->escuelaEnPreparacion(true);
+            if (!HorarioBase::vigente()->whereNotNull('curso_materia_id')->exists()) {
+                $this->addError('frizado', 'Cargá horarios antes de frizar la grilla.');
+                return;
+            }
+            $escuela->grilla_frizada = true;
+            $escuela->save();
+        });
+    }
+
+    public function editarCelda($bloqueId, $dia)
+    {
+        $this->escuelaEnPreparacion();
+        abort_if(auth()->user()->isSuperAdmin(), 403);
+
+        $this->resetValidation('celda');
         $this->celdaSeleccionada = [
             'bloque_id' => $bloqueId,
             'dia' => $dia,
@@ -63,14 +92,34 @@ class HorarioCurso extends Component
 
     public function guardarCelda()
     {
-        Gate::authorize('schedules.update');
+        DB::transaction(function () {
+            $escuela = $this->escuelaEnPreparacion(true);
+            abort_if(auth()->user()->isSuperAdmin(), 403);
+            $this->guardarEnPreparacion($escuela);
+        });
+    }
 
+    private function guardarEnPreparacion(Institucion $escuela): void
+    {
         if (!$this->celdaSeleccionada || !$this->cursoId) {
             return;
         }
 
         $bloqueId = (int) $this->celdaSeleccionada['bloque_id'];
         $dia = (int) $this->celdaSeleccionada['dia'];
+        $curso = Curso::findOrFail($this->cursoId);
+        abort_unless($dia >= 1 && $dia <= 5 && BloqueHorario::whereKey($bloqueId)
+            ->where('es_editable', true)->where('tipo', 'clase')
+            ->whereIn('turno', $escuela->turnosVisiblesParaCurso($curso->turno))->exists(), 422);
+        $reservada = CambioHorarioDetalle::whereHas('cambio', fn ($q) => $q->whereNotIn('estado', ['anulado', 'finalizado']))
+            ->whereHas('horarioBase', fn ($q) => $q->where('curso_id', $curso->id))
+            ->where(fn ($q) => $q->whereHas('horarioBase', fn ($q) => $q->where('bloque_id', $bloqueId)->where('dia_semana', $dia))
+                ->orWhere(fn ($q) => $q->where('bloque_nuevo_id', $bloqueId)->where('dia_nuevo', $dia)))
+            ->exists();
+        if ($reservada) {
+            $this->addError('celda', 'Un trámite ya utiliza esta celda como origen o destino.');
+            return;
+        }
         $vigenteDesde = $this->fechaVigencia();
 
         $queryCelda = HorarioBase::query()
@@ -204,8 +253,13 @@ class HorarioCurso extends Component
 
     public function render()
     {
+        $frizada = app(InstitucionContext::class)->institucion()?->grilla_frizada ?? true;
+        $gestiona = Gate::allows('schedules.update');
+
         return view('livewire.horario-curso', [
-            'puedeEditarHorarios' => Gate::allows('schedules.update'),
+            'frizada' => $frizada,
+            'puedeFrizar' => !$frizada && $gestiona,
+            'puedeEditarHorarios' => !$frizada && $gestiona && !auth()->user()->isSuperAdmin(),
         ]);
     }
 

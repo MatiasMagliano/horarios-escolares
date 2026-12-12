@@ -14,6 +14,7 @@ class CambioHorarioDetalle extends Model
         'institucion_id',
         'cambio_horario_id',
         'horario_base_id',
+        'cm_docente_id',
         'docente_nuevo_id',
         'bloque_nuevo_id',
         'dia_nuevo',
@@ -29,6 +30,11 @@ class CambioHorarioDetalle extends Model
     public function horarioBase()
     {
         return $this->belongsTo(HorarioBase::class);
+    }
+
+    public function asignacionOriginal()
+    {
+        return $this->belongsTo(CmDocente::class, 'cm_docente_id');
     }
 
     public function docenteNuevo()

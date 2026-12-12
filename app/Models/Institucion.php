@@ -10,6 +10,8 @@ class Institucion extends Model
 {
     protected $table = 'datos_institucionales';
 
+    protected $attributes = ['grilla_frizada' => false];
+
     protected $fillable = [
         'nombre_institucion',
         'slug',
@@ -33,6 +35,7 @@ class Institucion extends Model
     ];
 
     protected $casts = [
+        'grilla_frizada' => 'boolean',
         'anio_maximo' => 'integer',
         'tiene_turno_maniana' => 'boolean',
         'tiene_turno_tarde' => 'boolean',

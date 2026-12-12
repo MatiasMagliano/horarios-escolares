@@ -24,14 +24,17 @@
 
         <table class="acta-firmas" style="width: 100%; table-layout: fixed; margin-top: 54px; border-collapse: collapse;">
             <tr>
-                <td style="width: 50%; height: 110px; padding: 42px 28px 0; text-align: center; vertical-align: bottom;">
-                    <div class="firma-linea" style="border-top: 1px solid #111827; height: 10px; margin-bottom: 6px;"></div>
-                    <div>Firma solicitante</div>
-                </td>
-                <td style="width: 50%; height: 110px; padding: 42px 28px 0; text-align: center; vertical-align: bottom;">
-                    <div class="firma-linea" style="border-top: 1px solid #111827; height: 10px; margin-bottom: 6px;"></div>
-                    <div>Firma Director/a</div>
-                </td>
+                @php
+                    $firmas = $tipoCambio === 'permuta'
+                        ? ['Firma solicitante', 'Firma segundo docente', 'Firma Director/a']
+                        : ['Firma solicitante', 'Firma Director/a'];
+                @endphp
+                @foreach($firmas as $firma)
+                    <td style="width: {{ 100 / count($firmas) }}%; height: 90px; padding: 36px 10px 0; text-align: center; vertical-align: bottom;">
+                        <div class="firma-linea" style="border-top: 1px solid #111827; height: 10px; margin-bottom: 6px;"></div>
+                        <div>{{ $firma }}</div>
+                    </td>
+                @endforeach
             </tr>
         </table>
     </div>

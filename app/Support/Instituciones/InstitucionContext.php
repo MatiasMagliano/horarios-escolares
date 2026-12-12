@@ -19,7 +19,7 @@ class InstitucionContext
             return null;
         }
 
-        $institucionId = $request->session()->get('institucion_id') ?? $user->institucion_activa_id;
+        $institucionId = ($request->hasSession() ? $request->session()->get('institucion_id') : null) ?? $user->institucion_activa_id;
 
         return $institucionId ? (int) $institucionId : null;
     }

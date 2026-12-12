@@ -26,6 +26,14 @@ $resultado = app(\App\Support\Horarios\SimuladorCambioHorario::class)->simular(
 - **Decisión provisional.** Hasta contar con programación explícita, un trámite firmado reserva su destino durante su vigencia. Las solicitudes pendientes con idéntica fecha de inicio protegen origen y destino. Revisar esa distinción al incorporar la confirmación anticipada.
 - [Pruebas de integración](../tests/Feature/SimuladorCambioHorarioTest.php) cubren el cálculo de P01–P06, P18 y P22. Aún falta integrar el formulario, revalidar bajo bloqueo antes de persistir y aplicar SCD2. El proceso programado necesitará separar la autorización interactiva del cálculo.
 
+## Etapa 1.2 · Formulario y frizado implementados
+
+En Cambios de horario → Nuevo cambio → Permuta, elegir dos docentes y sus asignaciones. Agregar cada movimiento y pulsar «Comprobar movimientos». La comparación muestra las celdas afectadas antes y después. El formulario vuelve a simular al guardar y al autorizar. Las modificaciones del borrador quedan en memoria hasta guardar.
+
+Generar y finalizar un acta única, guardar el borrador y autorizar. Secretaría imprime el PDF y adjunta la copia firmada en PDF, JPG o PNG de hasta 5 MB. La casilla registra la verificación humana de ambas firmas. Los adjuntos nuevos se guardan en almacenamiento privado. Las permutas quedan en firmado hasta implementar la aplicación SCD2 en 1.3.
+
+Las instituciones existentes quedan frizadas al migrar. Las creadas con el modelo Institucion comienzan en carga inicial. El frizado abarca todos los cursos y se vuelve a comprobar al guardar. Superadministración puede frizar, pero no editar celdas.
+
 ## Decisión propuesta
 
 Un trámite reúne un acta y todos los movimientos. Cada detalle mueve **un módulo de una materia de curso** desde una versión concreta de horario hacia otro día y bloque de ese mismo curso. En una permuta participan dos docentes. Si intervienen dos cursos, cada materia sigue perteneciendo a su curso. Se intercambian franjas, sin trasladar alumnos, cambiar designaciones docentes ni modificar aulas.
@@ -101,4 +109,4 @@ Para cada celda cuyo contenido cambie, cerrar la versión previa al día anterio
 
 ### Evidencia del diseño
 
-Se ensayó el ejemplo en SQLite en memoria sobre las migraciones actuales. Una prueba temporal con 57 aserciones insertó cinco detalles, simuló un fallo intermedio, verificó la reversión, escribió las seis posiciones previstas y leyó los cuatro límites de fecha. La restitución conservó al suplente. El ensayo usó resultados preparados a mano. Verifica que el esquema permite representarlos. Quedan por probar el cálculo automático, el circuito Livewire, el planificador y la concurrencia real en MariaDB.
+Se ensayó el ejemplo en SQLite en memoria sobre las migraciones actuales. Una prueba temporal con 57 aserciones insertó cinco detalles, simuló un fallo intermedio, verificó la reversión, escribió las seis posiciones previstas y leyó los cuatro límites de fecha. La restitución conservó al suplente. El ensayo usó resultados preparados a mano. Verifica que el esquema permite representarlos. Las etapas 1.1 y 1.2 cubren el cálculo y el circuito Livewire hasta la firma. Quedan pendientes la escritura SCD2, el planificador y la concurrencia real en MariaDB.

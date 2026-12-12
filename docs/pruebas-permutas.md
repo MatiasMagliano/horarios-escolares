@@ -2,7 +2,11 @@
 
 11/12/2026 · Revisión `d43eefa` · **Base de trabajo aceptada por Matías.** Los casos describen resultados esperados. Ver [diseño técnico](diseno-permutas.md). [Seguimiento](seguimiento.md) · [Reglas del dominio](relevamiento.md#6-reglas-de-permuta-confirmadas)
 
-## Qué hay hoy
+## Cobertura de la etapa 1.2
+
+[ActaPermutaTest](../tests/Feature/ActaPermutaTest.php) prueba la captura, los conflictos, la autorización, la firma, la anulación, el frizado y las reservas. P34 se ensayó en MariaDB descartable con cinco módulos preexistentes. Las comprobaciones de activación efectiva quedan para 1.3.
+
+## Diagnóstico original en d43eefa
 
 - Tipo y duración son independientes. [CambioHorario.php](../app/Livewire/CambioHorario.php#L69) acepta cambio o permuta y temporal o permanente. Para temporales exige fecha final igual o posterior al inicio.
 - La [vista](../resources/views/livewire/cambio-horario.blade.php#L398) pospone expresamente las permutas. Cambiar el tipo limpia los detalles. [agregarDetalleCambio](../app/Livewire/CambioHorario.php#L211) solo permite cambios simples y [generarActa](../app/Livewire/CambioHorario.php#L723) exige detalles. El bloqueo figura desde `4266485`. Hay textos para permutas, pero el circuito de alta no llega a un acta completa.
