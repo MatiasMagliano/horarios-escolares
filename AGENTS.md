@@ -12,6 +12,7 @@ Laravel 12 · Livewire 4 · Linux/Apache2 · MariaDB (`mysql`).
 ## Reglas
 
 - Aislar datos, permisos y caché por institución. Presets solo para roles nuevos.
+- Ciclo lectivo del 1 de marzo al último día de febrero siguiente. La grilla continúa entre ciclos. Tras el frizado institucional, mover una materia de día o bloque exige acta, incluso para superadministración. Reasignar docente o espacio sin mover la clase no la exige.
 - Mostrar e imprimir la grilla vigente. Preservar historial SCD2. Aplicar [permutas](docs/relevamiento.md#6-reglas-de-permuta-confirmadas) con acta firmada por ambos docentes y sin solapamientos. Solo los temporales pasan a finalizado.
 - La instalación contiene datos reales. Los seeders escolares reproducen 2024. Usar datos sintéticos aislados y proteger credenciales y datos personales.
 

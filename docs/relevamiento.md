@@ -9,12 +9,32 @@ Matías indicó el 11/12/2026 que se debe preservar el funcionamiento actual. La
 | Entrega | Qué existe | Qué falta |
 |---|---|---|
 | Actas de permuta | Estados comunes, detalles por hora y texto diferenciado | Representar el intercambio entre dos docentes, validar solapamientos y completar el recorrido del acta |
-| Alumnos | Instituciones y cursos | Asociar alumnos a cursos dentro de su institución. Definir ciclo lectivo, pases e historial |
+| Alumnos | Instituciones y cursos | Asociar alumnos a cursos dentro de su institución. Definir pases e historial por ciclo lectivo |
 | Inscripción pública a exámenes | Catálogo de materias, cursos y acceso administrativo | Crear acceso único con DNI para alumnos y el recorrido de inscripción. Definir oferta, fechas, elegibilidad y comprobante |
 
 No se localizaron módulos de alumnos ni de exámenes en rutas, aplicación, vistas o migraciones. Queda precisar si el DNI será el único dato ingresado o el identificador acompañado de una verificación de identidad. Mantener este acceso separado de la administración.
 
 **Grilla vigente.** La pantalla y el PDF deben mostrar el último horario vigente. SCD2 conserva las versiones anteriores. La consulta separada del trámite permite ver el acta y su estado. La activación sin efecto observada para un cambio con inicio hoy requiere corrección.
+
+## Ciclo lectivo y frizado institucional
+
+Reglas confirmadas el 11/12/2026. El ciclo N abarca desde el 1 de marzo de N hasta el último día de febrero de N+1 inclusive. El ciclo 2026 termina el 28/02/2027 y el 2027 el 29/02/2028. Compartir la regla entre horarios, actas y alumnos. El campo `cursos.ciclo` distingue CB y CE, no identifica el año lectivo.
+
+La grilla tiene continuidad entre ciclos. El 1 de marzo no se reinicia, copia ni habilita la edición libre. Los temporales que cruzan el límite conservan la vigencia del acta original hasta su vencimiento. El frizado protege el contenido de toda la institución simultáneamente. Cada modificación posterior del horario exige acta. El superadministrador gestiona la estructura y carece de excepción para modificar contenido. La carga inicial corresponde a escuelas nuevas. Importar CSV y retirar el editor manual es una propuesta.
+
+### Alcance de la grilla frizada
+
+- El horario ubica una materia de un curso y división en un día y bloque. Mover la clase exige acta. Si coincide con una suplencia, el acta documenta el movimiento de la clase. La gestión administrativa de la suplencia es externa.
+- El reemplazo docente conserva los módulos. [CursoMateria](../app/Models/CursoMateria.php) relaciona la materia con el espacio actual y con las versiones docentes en `cm_docente`. [curso-materias](../resources/views/livewire/curso-materias.blade.php#L135) actualiza el espacio directamente y versiona la asignación docente. El espacio no tiene un historial equivalente. Ambas reasignaciones pueden afectar alertas u ocupación sin crear versiones de `horarios_base`.
+- Según las reglas de Matías, la carga curricular y la duración de los bloques son estables. Una reforma curricular queda fuera del alcance inmediato. Las escuelas orientadas tienen seis años y las técnicas siete. Distinguir año de división. El registro `Curso` representa año, división y turno.
+- **Cierre de división.** [La acción actual](../resources/views/livewire/curso-index.blade.php#L44) borra físicamente. El [esquema](inventario.md#horarios_base) elimina en cascada versiones de horario y, vía `curso_materia`, asignaciones docentes. Referencias de trámites pueden impedir la baja. SCD2 no registra por sí solo el cierre. Evaluar a futuro conservar la división inactiva con fecha de cierre y reservar la baja física para errores de carga sin historia.
+
+### Puntos de revisión técnica
+
+- [CambioHorario](../app/Livewire/CambioHorario.php#L60) propone el año calendario en dos lugares. En enero y febrero difiere del ciclo vigente. [La numeración](../app/Models/CambioHorario.php#L296) toma el ciclo informado y como alternativa el año calendario. Acordar qué fecha determina el ciclo de un acta anticipada antes de cambiar la numeración. Conservar las actas emitidas.
+- [HorarioCurso](../app/Livewire/HorarioCurso.php#L16) y [curso-materias](../resources/views/livewire/curso-materias.blade.php#L16) usan el 01/01/2026 como piso de vigencia. Revisar su finalidad histórica antes de moverlo. La continuidad permite versiones iniciadas en ciclos anteriores.
+- [AppServiceProvider](../app/Providers/AppServiceProvider.php) concede permisos globales al superadministrador. Exigir el frizado como regla de negocio del servidor incluso al tener permiso de edición. Mantener independientes las asignaciones de docente y espacio.
+- Antes de retirar el editor, validar la carga inicial en una escuela sintética y proteger las grillas existentes al incorporar el frizado. No exigir reimportar horarios vigentes.
 
 ## Evidencia y límites
 
@@ -124,7 +144,7 @@ La baja de escuela muestra un resumen, protege la última activa y borra depende
 
 El PDF del acta asigna número al descargarse por primera vez, por escuela y año, dentro de una transacción. Descargar el firmado requiere permiso de consulta. Se usa `path_acta` en el disco `public`. No se encontró el enlace local `public/storage`. Revisar almacenamiento privado, conservación y limpieza si falla la firma. No se comprobó exposición pública.
 
-La permuta modifica la redacción. El flujo principal guarda día y bloque, dejando docente y curso nuevos en nulo. No se identificó intercambio recíproco automático. `puedeActivarse()` compara el origen y usa el inicio como límite si el nuevo período no tiene fin. Probar un cambio permanente que comienza antes de otro ya activo y dos orígenes distintos con destino común.
+La vista pospone expresamente la carga de permutas y el componente rechaza agregar sus detalles. Solo se puede completar el detalle de un cambio simple. Hay textos previstos para la permuta. Ver [diagnóstico y casos de prueba](pruebas-permutas.md). El flujo principal guarda día y bloque, dejando docente y curso nuevos en nulo. No se identificó intercambio recíproco automático. `puedeActivarse()` compara el origen y usa el inicio como límite si el nuevo período no tiene fin. Probar un cambio permanente que comienza antes de otro ya activo y dos orígenes distintos con destino común.
 
 ### 6. Reglas de permuta confirmadas
 
@@ -139,7 +159,7 @@ La permuta modifica la redacción. El flujo principal guarda día y bloque, deja
 
 La grilla se versiona por celda en `horarios_base`. Al entrar en vigencia el cambio, cerrar las versiones desplazadas y registrar las nuevas vinculadas al trámite. Consultar por fecha para distinguir vigencias pasadas, actuales y futuras. Conservar el historial al terminar una permuta temporal.
 
-**Propuesta técnica pendiente de implementación.** Revalidar disponibilidad y aplicar todos los movimientos y el estado en una transacción. Ante un conflicto, revertir el conjunto. Para un nuevo ciclo, vincular el nuevo trámite al anterior. Mantener los estados actuales y registrar los avisos a las áreas por separado.
+**Propuesta técnica pendiente de implementación.** Revalidar disponibilidad y aplicar todos los movimientos y el estado en una transacción. Ante un conflicto, revertir el conjunto. El paso de ciclo no genera otro trámite por sí mismo. Mantener los estados actuales y registrar los avisos a las áreas por separado.
 
 | Caso | Resultado esperado |
 |---|---|
@@ -149,9 +169,9 @@ La grilla se versiona por celda en `horarios_base`. Al entrar en vigencia el cam
 | Falta la firma de uno de los docentes | Impedir activación y conservar la grilla vigente |
 | Cambio temporal | Comparar antes, durante y después. Al vencer, recuperar la distribución que corresponda sin perder versiones intermedias |
 | Cambio permanente | Mostrarlo desde su vigencia y rechazar la transición a finalizado |
-| Segunda modificación de una celda el mismo día | Definir si se requiere historial intradiario. Hoy se reutiliza la versión diaria y la clave única incluye la fecha de inicio |
+| Segunda modificación de una celda el mismo día | Advertir y rechazar la segunda petición. Hoy la edición manual reutiliza la versión diaria |
 
-Queda definir cómo se comprueban ambas firmas en el documento adjunto y si el inicio y el cierre temporal se ejecutan manualmente o por fecha.
+Secretaría adjunta el documento y confirma las dos firmas. Se admite confirmación anticipada, inicio por fecha y finalización automática de temporales. Advertir con al menos siete días de anticipación. Ver [decisiones y casos](pruebas-permutas.md).
 
 ## Hallazgos y pruebas de aceptación propuestas
 

@@ -13,6 +13,14 @@ Al cambiar de tema, dejar en la tarea pausada el último avance comprobado y la 
 - [x] Ejecutar la suite con SQLite temporal y relevar el generador de grillas y su historial.
 - [x] Contrastar permisos y PDF de curso en dos instituciones. Reproducir la activación de un cambio.
 - [x] 11/12/2026 · Etapa 0 · Corregir la caché de cursos y superposiciones por institución. Cubrir A → B → A con pruebas.
+- [x] 11/12/2026 · Etapa 1 · Revisar permutas temporales y diseñar [casos de prueba](pruebas-permutas.md).
+- [x] 11/12/2026 · Confirmadas A–D en [pruebas de permutas](pruebas-permutas.md).
+- [x] 11/12/2026 · Definidos ciclo lectivo, continuidad, frizado institucional y obligatoriedad de actas.
+- [x] 11/12/2026 · Confirmados P30 y el alcance de las reasignaciones de docente y espacio.
+- [ ] 11/12/2026 · Validar el diseño de pruebas de permutas con Matías. Priorizar movimientos con acta, vigencia y restitución. Separar la propuesta CSV.
+- [ ] Prioridad baja · Evaluar cierre de divisiones con historial, cambios estructurales excepcionales y carga inicial por CSV.
+- [ ] 11/12/2026 · Compartir calendario lectivo con alumnos y proteger los movimientos de horario tras el frizado, sin excepciones.
+- [ ] 11/12/2026 · Avisar vencimientos temporales con al menos siete días de anticipación. Tarjeta de dashboard propuesta en P23.
 - [ ] Aplicar cambios con historial SCD2 y completar las permutas según los casos del [relevamiento](relevamiento.md#6-reglas-de-permuta-confirmadas).
 - [x] 11/12/2026 · Etapa 0 · Limitar presets a roles nuevos y comprobar que se preserven personalizaciones.
 - [ ] Diseñar e implementar alumnos por curso e institución.
@@ -59,3 +67,19 @@ Verificado el commit `058346e` con las cuatro guías y los tres documentos. El �
 Codex reprodujo la mezcla de cursos y la sobrescritura de permisos. Se aislaron las dos tarjetas por escuela y se agregó invalidación al confirmar escrituras de los modelos relacionados. Los presets inicializan roles nuevos. La edición manual por escuela sigue disponible. Se adaptaron los seeders de roles y permisos.
 
 Pasaron 31 pruebas con 98 aserciones en SQLite en memoria, incluidas [tarjetas](../tests/Feature/InstitutionDashboardTest.php) y [presets](../tests/Feature/RolePresetsTest.php). Vite compiló. Chromium con servidor PHP y SQLite temporal verificó ingreso, guardado y eliminación de preset y guardado institucional. Sin cambios en MariaDB. Pendiente validar el despliegue Apache con datos sintéticos. Próximo paso propuesto, definir pruebas de permutas y vigencia SCD2.
+
+### 11/12/2026 · Etapa 1 · Diseño pendiente de aprobación
+
+Verificado el commit `d43eefa`. Revisión estática de vista, componente, modelo e historial. La carga de detalles de permuta está bloqueada. La activación manual del trámite y la edición de celdas están separadas. Se documentaron 18 casos sin modificar código ni ejecutar operaciones sobre datos. Retomar con la aprobación de [pruebas de permutas](pruebas-permutas.md).
+
+### 11/12/2026 · Confirmación anticipada, vencimientos y edición manual
+
+Matías confirmó A–D. Se revisaron la vista y las acciones de HorarioCurso. El guardado directo puede sobrescribir la versión diaria y desvincular el trámite. Se agregaron P19–P26 al diseño. Pendiente acordar cómo se habilita y cierra la carga inicial. Sin cambios de código.
+
+### 11/12/2026 · Continuidad y frizado institucional
+
+Matías confirmó que el ciclo comienza el 1 de marzo, se mantiene la grilla y toda modificación posterior al frizado exige acta. Se revisaron año calendario, vigencias fijas y vías indirectas de edición. Se agregaron P27–P34. Pendiente resolver P30 y confirmar el reemplazo del editor por CSV. Solo documentación.
+
+### 11/12/2026 · Alcance de cambios de horario
+
+Matías confirmó continuidad del acta entre ciclos y separó suplencias y espacios de los movimientos de horario. Se corrigió P32 y se agregó P35. Revisados modelos, edición de asignaciones y claves foráneas. La baja física puede perder versiones. Las excepciones administrativas no bloquean las permutas. Próximo paso, confirmar los casos de movimiento y restitución. Solo documentación.
